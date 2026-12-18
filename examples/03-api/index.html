@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>03 · 调接口</title>
+<style>
+  :root{--bg:#0b0d12;--fg:#e8ecf3;--muted:#8b95a7;--line:rgba(255,255,255,.1)}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);
+    color:var(--fg);font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .app{width:min(640px,92vw);padding:32px;border-radius:18px;
+    background:rgba(255,255,255,.03);border:1px solid var(--line)}
+  h1{margin:0 0 6px;font-size:22px}
+  .hint{margin:0 0 20px;color:var(--muted);font-size:14px}
+  button{padding:10px 18px;border:0;border-radius:10px;background:#6ee7b7;color:#06231a;
+    font-weight:600;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+  ul{list-style:none;margin:20px 0 0;padding:0}
+  li{padding:12px 0;border-bottom:1px solid var(--line)}
+  li:last-child{border-bottom:0}
+  a{color:#93c5fd;text-decoration:none;font-weight:500}
+  a:hover{text-decoration:underline}
+  small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+  .state{margin-top:16px;font-size:14px;color:var(--muted)}
+  .error{color:#f87171}
+</style>
+</head>
+<body>
+  <main class="app">
+    <h1>我的 GitHub 仓库</h1>
+    <p class="hint">演示 fetch + 加载态 / 错误态处理</p>
+    <button id="btn">加载仓库</button>
+    <p class="state" id="state"></p>
+    <ul id="list"></ul>
+  </main>
+
+<script>
+const USER = 'solerji';
+const btn = document.getElementById('btn');
+const state = document.getElementById('state');
+const list = document.getElementById('list');
+
+async function load() {
+  btn.disabled = true;
+  state.className = 'state';
+  state.textContent = '加载中…';
+  list.innerHTML = '';
+
+  try {
+    const res = await fetch(`https://api.github.com/users/${USER}/repos?sort=updated&per_page=10`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const repos = await res.json();
+
+    state.textContent = `共显示 ${repos.length} 个仓库`;
+    list.innerHTML = repos.map(r => `
+      <li>
+        <a href="${r.html_url}" target="_blank" rel="noopener">${r.name}</a>
+        <small>${r.language || '无语言'} · ${new Date(r.updated_at).toLocaleDateString()}</small>
+      </li>`).join('');
+  } catch (err) {
+    state.className = 'state error';
+    state.textContent = `加载失败：${err.message}（可能是未开启代理或触发了接口限流）`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+btn.onclick = load;
+</script>
+</body>
+</html>
