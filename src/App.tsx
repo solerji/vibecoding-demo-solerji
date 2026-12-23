@@ -1,0 +1,64 @@
+import React, { useState } from 'react';
+import { BaziPanel } from './components/BaziPanel';
+import { YijingPanel } from './components/YijingPanel';
+import { XiaoliurenPanel } from './components/XiaoliurenPanel';
+import { MeihuaPanel } from './components/MeihuaPanel';
+import { ArchivePanel } from './components/ArchivePanel';
+import type { BaziInput } from './core/bazi';
+
+type Tab = 'bazi' | 'yijing' | 'xiaoliuren' | 'meihua' | 'archive';
+
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'bazi', label: '八字排盘', icon: '☯' },
+  { id: 'yijing', label: '六十四卦', icon: '䷀' },
+  { id: 'xiaoliuren', label: '小六壬', icon: '✦' },
+  { id: 'meihua', label: '梅花易数', icon: '䷽' },
+  { id: 'archive', label: '命笺档案', icon: '卷' },
+];
+
+export default function App() {
+  const [tab, setTab] = useState<Tab>('bazi');
+  const [baziInput, setBaziInput] = useState<BaziInput | undefined>(undefined);
+  const [baziKey, setBaziKey] = useState(0);
+
+  const loadBazi = (input: BaziInput) => {
+    setBaziInput(input);
+    setBaziKey((k) => k + 1);
+    setTab('bazi');
+  };
+
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="brand">
+          <div className="brand-mark">☯</div>
+          <div>
+            <h1>周易命理</h1>
+            <p>观象授时 · 明理知机</p>
+          </div>
+        </div>
+        <div className="header-date">{new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
+      </header>
+
+      <nav className="tab-bar">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" className={`tab ${tab === t.id ? 'active' : ''}`}
+            onClick={() => setTab(t.id)}>
+            <span className="tab-icon">{t.icon}</span>
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </nav>
+
+      <main className="main-content">
+        {tab === 'bazi' && <BaziPanel key={baziKey} initialInput={baziInput} />}
+        {tab === 'yijing' && <YijingPanel />}
+        {tab === 'xiaoliuren' && <XiaoliurenPanel />}
+        {tab === 'meihua' && <MeihuaPanel />}
+        {tab === 'archive' && <ArchivePanel onLoadBazi={loadBazi} />}
+      </main>
+
+      <footer className="app-footer">周易八字命理 · 传统文化研习工具 · 仅供娱乐参考</footer>
+    </div>
+  );
+}

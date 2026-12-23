@@ -1,0 +1,32 @@
+{
+  "name": "zhouyi-bazi-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "周易八字命理 APP：八字排盘、六十四卦、小六壬占卜、梅花易数随机摇签，支持 PWA 与 Capacitor 打包",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "cap:init": "npm run build && cap add android",
+    "cap:sync": "npm run build && cap sync android",
+    "cap:open": "cap open android",
+    "build:android": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "build:web": "npm run build"
+  },
+  "dependencies": {
+    "lunar-javascript": "^1.7.9",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}
