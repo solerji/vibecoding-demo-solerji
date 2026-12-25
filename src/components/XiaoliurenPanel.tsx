@@ -1,22 +1,37 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   castXiaoLiuRen, LIUREN_GODS, LIUREN_MATTERS,
   type XiaoLiuRenResult,
 } from '../core/xiaoliuren';
+import { createXiaoLiuRenReading } from '../core/proReading';
 import {
   currentLunarDateTimeText, parseDateTime, toLunarInfo,
   type DateTimeCheck,
 } from '../core/datetime';
 import { DateTimeInput } from './DateTimeInput';
+import { ProInterpretation } from './ProInterpretation';
 import { saveRecord } from '../core/storage';
 
-export const XiaoliurenPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
+interface Props {
+  onSaved?: () => void;
+  onOpenVip: () => void;
+  membershipVersion: number;
+}
+
+export const XiaoliurenPanel: React.FC<Props> = ({ onSaved, onOpenVip, membershipVersion }) => {
   const [mode, setMode] = useState<'time' | 'random'>('time');
   const [dtText, setDtText] = useState(() => currentLunarDateTimeText());
   const [dtCheck, setDtCheck] = useState<DateTimeCheck>(() =>
     parseDateTime(currentLunarDateTimeText(), { calendar: 'lunar' }));
   const [matter, setMatter] = useState('求财');
   const [result, setResult] = useState<XiaoLiuRenResult | null>(null);
+  const [question, setQuestion] = useState('');
+  const [castSeq, setCastSeq] = useState(0);
+
+  const reading = useMemo(
+    () => result ? createXiaoLiuRenReading(question, result) : null,
+    [result, question],
+  );
 
   const handleDateTime = (text: string, check: DateTimeCheck) => {
     setDtText(text);
@@ -34,6 +49,7 @@ export const XiaoliurenPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved })
       matter,
     });
     setResult(r);
+    setCastSeq((s) => s + 1);
     saveRecord({
       type: 'xiaoliuren',
       title: `小六壬 · ${mode === 'random' ? '随机起卦' : `农历${info?.lunarText}`} · ${r.result.name}`,
@@ -125,6 +141,13 @@ export const XiaoliurenPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved })
           </>
         )}
       </div>
+      {reading && (
+        <ProInterpretation
+          reading={reading} question={question} onQuestionChange={setQuestion}
+          onOpenVip={onOpenVip} membershipVersion={membershipVersion}
+          castSeq={castSeq} title="这一卦是什么意思"
+        />
+      )}
       <p className="disclaimer">※ 小六壬为传统民间占法，结果仅供文化娱乐参考。</p>
     </div>
   );

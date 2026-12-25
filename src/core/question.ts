@@ -73,7 +73,7 @@ export const DIRECTIONS: Record<QuestionCategory, DirectionProfile> = {
     weakVerdict: '用神受制或压力过旺，宜调整复习节奏与预期，避免临场失序',
     pitfalls: ['把官鬼旺直接断为「必过」', '不看父母爻是否空亡（尚未落实）', '以卦象代替实际备考'],
     actions: ['拆成可检查的复习节点，优先补最薄弱科目', '提前核对报名、材料与时间节点', '考前以作息与模拟为主，不临时大改策略'],
-    tarotFocus: '看准备度、干扰位与结果位，关注「可控准备」而非空泛Result',
+    tarotFocus: '看准备度、干扰位与结果位，关注「可控准备」而非空泛结果',
     lenormandFocus: '连读书、鹳、猫头鹰、山等牌，判断积累进度与突发阻碍',
   },
   family: {
@@ -145,7 +145,7 @@ export const DIRECTIONS: Record<QuestionCategory, DirectionProfile> = {
     id: 'cooperation', label: '合作谈判', icon: '⇄', yongShen: '妻财',
     yongReason: '合作博弈以妻财爻为利益与成交标的，世爻为我方、应爻为对方与合作事项，兼看兄弟（竞争分利）',
     secondary: '世爻、应爻、兄弟',
-    keywords: ['合作', '合伙', '谈判', '签约', '甲方', '协议', 'joint', '加盟', '分成', '投资合作', '对接', '供应商'],
+    keywords: ['合作', '合伙', '谈判', '签约', '甲方', '协议', '加盟', '分成', '投资合作', '对接', '供应商'],
     focus: '世应相生主互动顺、相克主博弈；财爻与兄弟爻显示利益分配与潜在竞争，父母爻看协议落地',
     strongVerdict: '双方基础互补，条件谈清后具备落地空间',
     weakVerdict: '权责或利益分配尚有分歧，宜先明确边界再谈推进',

@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { castMeihua, type MeihuaMode, type MeihuaResult } from '../core/meihua';
 import { YAO_NAMES } from '../core/yijing';
+import { createMeihuaReading } from '../core/proReading';
 import { HexagramView } from './HexagramView';
+import { ProInterpretation } from './ProInterpretation';
 import {
   currentLunarDateTimeText, parseDateTime, toLunarInfo,
   type DateTimeCheck,
@@ -9,7 +11,13 @@ import {
 import { DateTimeInput } from './DateTimeInput';
 import { saveRecord } from '../core/storage';
 
-export const MeihuaPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
+interface Props {
+  onSaved?: () => void;
+  onOpenVip: () => void;
+  membershipVersion: number;
+}
+
+export const MeihuaPanel: React.FC<Props> = ({ onSaved, onOpenVip, membershipVersion }) => {
   const [mode, setMode] = useState<MeihuaMode>('random');
   const [nums, setNums] = useState('');
   const [dtText, setDtText] = useState(() => currentLunarDateTimeText());
@@ -17,6 +25,13 @@ export const MeihuaPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => 
     parseDateTime(currentLunarDateTimeText(), { calendar: 'lunar' }));
   const [result, setResult] = useState<MeihuaResult | null>(null);
   const [shaking, setShaking] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [castSeq, setCastSeq] = useState(0);
+
+  const reading = useMemo(
+    () => result ? createMeihuaReading(question, result) : null,
+    [result, question],
+  );
 
   const handleDateTime = (text: string, check: DateTimeCheck) => {
     setDtText(text);
@@ -36,6 +51,7 @@ export const MeihuaPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => 
         timeZhi: info?.timeZhi,
       });
       setResult(r);
+      setCastSeq((s) => s + 1);
       saveRecord({
         type: 'meihua',
         title: `梅花易数 · ${r.lotLevel} · ${r.ben.fullName}`,
@@ -147,6 +163,13 @@ export const MeihuaPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => 
             <div className="detail-line"><b>互卦（过程）：</b>{result.hu.guaCi}</div>
             <div className="summary-box"><b>完整断辞：</b>{result.interpretation}</div>
           </div>
+          {reading && (
+            <ProInterpretation
+              reading={reading} question={question} onQuestionChange={setQuestion}
+              onOpenVip={onOpenVip} membershipVersion={membershipVersion}
+              castSeq={castSeq} title="这一签是什么意思"
+            />
+          )}
         </>
       )}
       <p className="disclaimer">※ 梅花易数为传统象数之学，摇签结果仅供文化娱乐参考。</p>

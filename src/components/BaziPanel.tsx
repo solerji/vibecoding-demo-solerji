@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { calculateBazi, SHICHEN_OPTIONS, type BaziInput, type BaziResult } from '../core/bazi';
 import { SHISHEN_DESC, WUXING_COLOR, type WuXing } from '../data/bazi';
+import { createBaziReading } from '../core/proReading';
 import { formatDateTime, parseDateTime, type CalendarKind, type DateTimeCheck } from '../core/datetime';
 import { DateTimeInput } from './DateTimeInput';
+import { ProInterpretation } from './ProInterpretation';
 import { saveRecord, saveProfile } from '../core/storage';
 
 const WUXING_ORDER: WuXing[] = ['木', '火', '土', '金', '水'];
@@ -14,9 +16,11 @@ const DEFAULT_INPUT: BaziInput = {
 interface Props {
   initialInput?: BaziInput;
   onSaved?: () => void;
+  onOpenVip: () => void;
+  membershipVersion: number;
 }
 
-export const BaziPanel: React.FC<Props> = ({ initialInput, onSaved }) => {
+export const BaziPanel: React.FC<Props> = ({ initialInput, onSaved, onOpenVip, membershipVersion }) => {
   const init = initialInput || DEFAULT_INPUT;
   const [calendar, setCalendar] = useState<CalendarKind>(init.calendar || 'solar');
   const [leapMonth, setLeapMonth] = useState(!!init.leapMonth);
@@ -26,6 +30,13 @@ export const BaziPanel: React.FC<Props> = ({ initialInput, onSaved }) => {
     parseDateTime(formatDateTime(init), { calendar: init.calendar || 'solar', leapMonth: !!init.leapMonth }));
   const [name, setName] = useState('');
   const [result, setResult] = useState<BaziResult | null>(() => calculateBazi(init));
+  const [question, setQuestion] = useState('');
+  const [castSeq, setCastSeq] = useState(0);
+
+  const reading = useMemo(
+    () => result ? createBaziReading(question, result) : null,
+    [result, question],
+  );
 
   const buildInput = (): BaziInput | null => {
     if (!dtCheck.ok) return null;
@@ -64,6 +75,7 @@ export const BaziPanel: React.FC<Props> = ({ initialInput, onSaved }) => {
     if (!input) return;
     try {
       setResult(calculateBazi(input));
+      setCastSeq((s) => s + 1);
     } catch (e) {
       alert(e instanceof Error ? e.message : '日期无效，请检查出生日期（农历需注意闰月与日期范围）');
     }
@@ -257,6 +269,15 @@ export const BaziPanel: React.FC<Props> = ({ initialInput, onSaved }) => {
               ))}
             </div>
           </div>
+
+          {reading && (
+            <ProInterpretation
+              reading={reading} question={question} onQuestionChange={setQuestion}
+              onOpenVip={onOpenVip} membershipVersion={membershipVersion}
+              castSeq={castSeq} title="这份命盘怎么解读"
+              focusLabel="所问用神"
+            />
+          )}
         </>
       )}
       <p className="disclaimer">※ 传统命理文化推演，仅供文化交流与娱乐参考，不构成人生、医疗、投资等决策建议。</p>

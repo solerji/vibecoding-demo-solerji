@@ -7,7 +7,9 @@ import {
   getWaiteCard, getLenormandCard,
   type SpreadId, type TarotReading,
 } from '../core/tarot';
-import { consumeDeepRead, getDeepReadQuota } from '../core/membership';
+import { getDeepReadQuota } from '../core/membership';
+import { createTarotReading } from '../core/proReading';
+import { ProInterpretation } from './ProInterpretation';
 import { saveRecord } from '../core/storage';
 
 interface Props {
@@ -22,7 +24,7 @@ export const TarotPanel: React.FC<Props> = ({ onOpenVip, onSaved, membershipVers
   const [question, setQuestion] = useState('');
   const [allowReversed, setAllowReversed] = useState(true);
   const [reading, setReading] = useState<TarotReading | null>(null);
-  const [deepUnlocked, setDeepUnlocked] = useState(false);
+  const [castSeq, setCastSeq] = useState(0);
   const [notice, setNotice] = useState('');
   const [shuffling, setShuffling] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
@@ -31,12 +33,15 @@ export const TarotPanel: React.FC<Props> = ({ onOpenVip, onSaved, membershipVers
   const spread = useMemo(() => getSpread(deck, spreadId), [deck, spreadId]);
   const deckSpreads = useMemo(() => SPREADS.filter((s) => s.deck === deck), [deck]);
   const quota = useMemo(() => getDeepReadQuota(), [membershipVersion]);
+  const proReading = useMemo(
+    () => reading ? createTarotReading(question, reading.deck, reading.spread.id, allowReversed, reading) : null,
+    [reading, question, allowReversed],
+  );
 
   const switchDeck = (next: TarotDeck) => {
     setDeck(next);
-    setSpreadId(next === 'waite' ? 'three' : 'three');
+    setSpreadId('three');
     setReading(null);
-    setDeepUnlocked(false);
     setNotice('');
   };
 
@@ -47,11 +52,11 @@ export const TarotPanel: React.FC<Props> = ({ onOpenVip, onSaved, membershipVers
     }
     setShuffling(true);
     setNotice('');
-    setDeepUnlocked(false);
     window.setTimeout(() => {
       const base = drawReading(deck, spread, question, allowReversed);
       const full = interpretReading(base);
       setReading(full);
+      setCastSeq((s) => s + 1);
       setShuffling(false);
       saveRecord({
         type: 'tarot',
@@ -63,18 +68,6 @@ export const TarotPanel: React.FC<Props> = ({ onOpenVip, onSaved, membershipVers
       });
       onSaved?.();
     }, 420);
-  };
-
-  const unlockDeep = () => {
-    if (!reading) return;
-    const res = consumeDeepRead();
-    if (!res.allowed) {
-      setNotice(res.message);
-      onOpenVip();
-      return;
-    }
-    setDeepUnlocked(true);
-    setNotice(res.message || '已解锁本次深度解牌');
   };
 
   const libraryItems = useMemo(() => {
@@ -186,30 +179,14 @@ export const TarotPanel: React.FC<Props> = ({ onOpenVip, onSaved, membershipVers
             <div className="summary-box accent"><b>简断：</b>{reading.overall}</div>
           </div>
 
-          <div className="card">
-            <div className="sub-title">会员深度解牌</div>
-            {deepUnlocked ? (
-              <>
-                {reading.deepLines.map((line, i) => (
-                  <div className="deep-block" key={i}>{line.split('\n').map((p, j) => <p key={j}>{p}</p>)}</div>
-                ))}
-                <p className="disclaimer">※ 深度解牌为象征性文本推演，仅供文化娱乐与自我反思参考。</p>
-              </>
-            ) : (
-              <div className="vip-lock">
-                <div className="vip-lock-badge">✦ 会员专享</div>
-                <p>包含逐位详析、感情 / 事业分读、{reading.deck === 'lenormand' ? '相邻牌组合连读' : '元素与正逆位平衡'}、以及可执行行动清单。</p>
-                <p className="hint">{quota.isVip
-                  ? '您已是会员，点击下方按钮立即查看完整解牌。'
-                  : quota.remaining > 0
-                    ? `今日剩余 ${quota.remaining} 次免费体验，或开通会员永久不限次。`
-                    : '今日免费体验已用完，开通会员即可不限次解牌。'}</p>
-                <button className="btn primary" onClick={unlockDeep}>
-                  {quota.isVip ? '查 看 深 度 解 牌' : quota.remaining > 0 ? '使用今日免费体验解锁' : '开 通 会 员 解 牌'}
-                </button>
-              </div>
-            )}
-          </div>
+          {proReading && (
+            <ProInterpretation
+              reading={proReading} question={question} onQuestionChange={setQuestion}
+              onOpenVip={onOpenVip} membershipVersion={membershipVersion}
+              castSeq={castSeq} title="这组牌是什么意思"
+              focusLabel="问题焦点"
+            />
+          )}
         </>
       )}
 

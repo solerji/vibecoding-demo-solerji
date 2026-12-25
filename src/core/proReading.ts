@@ -7,8 +7,11 @@ import { classifyQuestion, type QuestionAnalysis } from './question';
 import { YAO_NAMES } from './yijing';
 import { castMeihua, type MeihuaResult } from './meihua';
 import { drawReading, interpretReading, getSpread, type SpreadId, type TarotReading } from './tarot';
+import type { XiaoLiuRenResult } from './xiaoliuren';
+import type { BaziResult } from './bazi';
+import { GAN_WUXING, ZHI_WUXING as BAZI_ZHI_WUXING, TIAN_GAN, DI_ZHI } from '../data/bazi';
 
-export type ProMethod = 'liuyao' | 'meihua' | 'waite' | 'lenormand';
+export type ProMethod = 'liuyao' | 'meihua' | 'xiaoliuren' | 'bazi' | 'waite' | 'lenormand';
 
 export interface ProSection {
   title: string;
@@ -29,6 +32,8 @@ export interface ProReading {
   caveat: string;
   chart?: LiuYaoChart;
   meihua?: MeihuaResult;
+  xiaoliuren?: XiaoLiuRenResult;
+  bazi?: BaziResult;
   tarot?: TarotReading;
 }
 
@@ -286,7 +291,7 @@ export function createMeihuaReading(question: string, result?: MeihuaResult): Pr
     {
       title: '三、本卦、互卦与变卦',
       source: '《梅花易数》· 本卦现状、互卦过程、变卦结局',
-      content: `本卦「${m.ben.fullName}」：${m.ben.guaCi}\n互卦「${m.hu.fullName}」示中途过程：${m.hu.guaCi}\n变卦「${m.bian.fullName}」示最终走向：${m.bian.guaCi}\n动爻在第${m.movingYao}爻（${YAO_NAMES[m.movingYao - 1]}爻）：${m.ben.yaoCi[m.movingYao - 1] || ''}。先看卦辞爻辞，再论体用生克，不可执于一端。`,
+      content: `本卦「${m.ben.fullName}」：${m.ben.guaCi}\n互卦「${m.hu.fullName}」示中途过程：${m.hu.guaCi}\n变卦「${m.bian.fullName}」示最终走向：${m.bian.guaCi}\n动爻在第${m.movingYao}爻（${YAO_NAMES[m.movingYao - 1]}爻）：${m.ben.yaoCi[m.movingYao - 1] || '无爻辞'}${m.ben.yaoCi[m.movingYao - 1]?.endsWith('。') ? '' : '。'}先看卦辞爻辞，再论体用生克，不可执于一端。`,
     },
     {
       title: '四、错卦与综卦旁参',
@@ -312,12 +317,18 @@ export function createMeihuaReading(question: string, result?: MeihuaResult): Pr
 }
 
 /** 会员专业解卦：韦特塔罗 / 雷诺曼（问题导向牌阵解读） */
-export function createTarotReading(question: string, deck: 'waite' | 'lenormand', spreadId: SpreadId, allowReversed = true): ProReading {
-  const analysis = classifyQuestion(question);
+export function createTarotReading(
+  question: string,
+  deck: 'waite' | 'lenormand',
+  spreadId: SpreadId,
+  allowReversed = true,
+  existing?: TarotReading,
+): ProReading {
+  const analysis = classifyQuestion(question || existing?.question || '');
   const { profile } = analysis;
   const spread = getSpread(deck, spreadId);
-  const base = drawReading(deck, spread, question, allowReversed);
-  const t = interpretReading(base);
+  const base = existing || drawReading(deck, spread, question, allowReversed);
+  const t = existing || interpretReading(base);
   const sections: ProSection[] = [
     {
       title: '一、问题聚焦与牌阵',
@@ -344,6 +355,136 @@ export function createTarotReading(question: string, deck: 'waite' | 'lenormand'
     actions: profile.actions,
     caveat: '※ 塔罗与雷诺曼为西方传统象征卡牌，解读属象征性文本推演，仅供文化研习与自我反思，不构成现实决策建议。',
     tarot: t,
+  };
+}
+
+/** 小六壬专业解卦（三宫连断 + 末宫定吉凶 + 分类参断） */
+export function createXiaoLiuRenReading(question: string, result: XiaoLiuRenResult): ProReading {
+  const analysis = classifyQuestion(question || `问${result.matter}`);
+  const { profile } = analysis;
+  const g = result.result;
+  const tone: ProReading['tone'] = g.fortune === '大吉' || g.fortune === '吉' ? '顺势'
+    : g.fortune === '中平' ? '可调' : '宜守';
+  const condition = g.name === '空亡' ? '待事态填实、避免落空'
+    : g.name === '留连' ? '耐心等待拖延环节走完'
+    : g.name === '赤口' ? '先化解口舌与条款分歧'
+    : '三宫递进不发生反覆';
+
+  const sections: ProSection[] = [
+    {
+      title: '一、定问题与三宫起数',
+      source: '《小六壬》· 月日时顺数六神',
+      content: `所问归入「${profile.label}」，识别依据：${analysis.matched.join('、') || `所占事项「${result.matter}」`}；时间线索：${analysis.timeHint}。${analysis.suggestion} 起数：${result.mode === 'time' ? `农历${result.lunarMonth}月${result.lunarDay}日、${result.timeZhi}时` : `随机三数 ${result.rawNumbers.join('·')}`}，自「大安」起月顺数，月落「${result.monthGod.name}」、日落「${result.dayGod.name}」、时落「${g.name}」。`,
+    },
+    {
+      title: '二、三宫递进：起因 · 过程 · 结果',
+      source: '《小六壬》· 月宫主因、日宫主过程、时宫主结果',
+      content: `月宫「${result.monthGod.name}」（${result.monthGod.fortune}）示起因与既有态势：${result.monthGod.quick}\n日宫「${result.dayGod.name}」（${result.dayGod.fortune}）示当下推进：${result.dayGod.quick}\n时宫「${g.name}」（${g.fortune}）为末宫定结果：${g.quick}\n三宫连看：起于${result.monthGod.name}、经${result.dayGod.name}、终于${g.name}；末宫为断，前二宫说明来路与过程，不可只看末宫一字定吉凶。`,
+    },
+    {
+      title: '三、末宫断语与分类参断',
+      source: '《小六壬》六神断 · 分类占参看',
+      content: `【${g.name}·${g.fortune}】${g.detail}\n【问「${result.matter}」】${result.matterText}\n【落在「${profile.label}」】${profile.focus}。${tone === '顺势' ? profile.strongVerdict : profile.weakVerdict}`,
+    },
+    {
+      title: '四、五行方位与应期线索',
+      source: '《小六壬》· 五行方位、时辰应期',
+      content: `末宫五行属${g.wuxing}，方位${g.direction}，色${g.color}，数${g.numbers}；应期参看「${g.timing}」。${analysis.timeHint !== '未限定具体时限' ? `与所问「${analysis.timeHint}」对照。` : ''}应期只作时段参考，不作具体日期承诺。`,
+    },
+  ];
+
+  return {
+    id: `pro_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+    method: 'xiaoliuren',
+    analysis,
+    verdict: verdictText(tone, profile, condition),
+    tone,
+    sections,
+    timing: `末宫「${g.name}」应期：${g.timing}${analysis.timeHint !== '未限定具体时限' ? `；结合所问「${analysis.timeHint}」核对。` : ''}`,
+    actions: [...profile.actions, ...(g.name === '赤口' ? ['涉及条款与沟通，先落书面、避免口头争执'] : []), ...(g.name === '空亡' ? ['先确认信息是否真实可落地，暂缓空头承诺'] : [])],
+    caveat: '※ 小六壬属民间简便占法，以三宫顺数与末宫断为主，宜结合事理常情参看。以上为传统文化研习与娱乐参考，不构成现实决策建议。',
+    xiaoliuren: result,
+  };
+}
+
+/** 八字专业解卦（子平体例：日主旺衰 → 喜用 → 按问题取十神 → 大运流年） */
+const DIRECTION_SHISHEN: Record<QuestionAnalysis['profile']['id'], string[]> = {
+  love: ['正财', '偏财', '正官', '七杀'],
+  career: ['正官', '七杀', '正印', '偏印'],
+  wealth: ['正财', '偏财', '食神', '伤官'],
+  study: ['正印', '偏印', '食神', '伤官'],
+  family: ['正印', '偏印', '比肩', '劫财'],
+  health: ['比肩', '劫财', '食神', '伤官'],
+  travel: ['比肩', '劫财', '正财', '偏财'],
+  lost: ['正财', '偏财', '食神', '伤官'],
+  legal: ['正官', '七杀', '正印', '偏印'],
+  cooperation: ['正财', '偏财', '比肩', '劫财'],
+  decision: ['比肩', '劫财', '正官', '七杀'],
+  general: ['比肩', '劫财', '正官', '七杀'],
+};
+
+export function createBaziReading(question: string, result: BaziResult): ProReading {
+  const analysis = classifyQuestion(question || '通盘看命局与大运');
+  const { profile } = analysis;
+  const focusGan = DIRECTION_SHISHEN[profile.id];
+  const allShiShen = result.pillars.flatMap((p) => [p.ganShiShen, ...p.zhiShiShen]);
+  const norm = (s: string) => s.replace(/^[正偏]/, '');
+  const hits = [...new Set(allShiShen.filter((s) => focusGan.some((g) => norm(g) === norm(s))))];
+  const favorableHits = result.favorable;
+  const unfavorableHits = result.unfavorable;
+  const yearGan = result.liuNian[0];
+  const thisYear = new Date().getFullYear();
+  const curYun = result.daYun.find((d) => d.startYear <= thisYear && thisYear <= d.startYear + (d.endAge - d.startAge)) || result.daYun[0];
+  const yunFavors = !!curYun && (
+    favorableHits.includes(GAN_WUXING[Math.max(0, TIAN_GAN.indexOf(curYun.ganZhi[0] as typeof TIAN_GAN[number]))]) ||
+    favorableHits.includes(BAZI_ZHI_WUXING[Math.max(0, DI_ZHI.indexOf(curYun.ganZhi[1] as typeof DI_ZHI[number]))])
+  );
+
+  const score = (result.strength === '中和' ? 1 : 0) + (hits.length ? 1 : 0) + (yunFavors ? 1 : 0) - (unfavorableHits.length > favorableHits.length ? 1 : 0);
+  const tone: ProReading['tone'] = score >= 2 ? '顺势' : score >= 0 ? '可调' : '宜守';
+  const condition = `所问「${profile.label}」之十神得喜用生扶、且大运流年不逆其势`;
+
+  const sections: ProSection[] = [
+    {
+      title: '一、定问题与命局定位',
+      source: '《渊海子平》· 以日主为我、按事取十神',
+      content: `所问归入「${profile.label}」，识别依据：${analysis.matched.join('、') || '通盘问命'}；时间线索：${analysis.timeHint}。四柱「${result.pillars.map((p) => p.gan + p.zhi).join(' ')}」，日主${result.dayMaster}${result.dayMasterWuXing}，生于${result.pillars[1].zhi}月。就「${profile.label}」而言，重点看${focusGan.join('、')}类十神与${result.favorable.join('、')}（喜用）的承接关系。`,
+    },
+    {
+      title: '二、日主旺衰与喜用取舍',
+      source: '《滴天髓》· 旺者抑之、弱者扶之；《穷通宝鉴》调候',
+      content: `日主强弱：${result.strength}（${result.strengthScore}%），调候：${result.tiaohou.replace(/[。；]+$/, '')}。喜用神取【${result.favorable.join('、')}】，忌神为【${result.unfavorable.join('、')}】。${result.summary.replace(/[。；]+$/, '')}。五行占比以${(Object.entries(result.wuxingPercent).sort((a, b) => b[1] - a[1])[0][0] as string)}为最、${(Object.entries(result.wuxingPercent).sort((a, b) => a[1] - b[1])[0][0] as string)}为少。`,
+    },
+    {
+      title: '三、十神与所问之事',
+      source: '《子平真诠》· 十神取象与透藏',
+      content: `四柱中与「${profile.label}」相关的十神：${hits.length ? hits.join('、') : '未明显透出'}；${hits.length ? '说明此类议题在命局中有对应落点，需再审其旺衰喜忌与位置（年月主早年与外界、日时主自身与结果）。' : '此类十神未明现，往往意味着需靠后天具体经营补足，或应期另看大运流年引动。'} ${profile.focus}`,
+    },
+    {
+      title: '四、大运流年与时机',
+      source: '《渊海子平》· 大运司十年、流年司一岁',
+      content: `${result.startYun}。当前大运${curYun ? `${curYun.ganZhi}（${curYun.startAge}-${curYun.endAge}岁，${curYun.shiShen}）` : '未起运'}，${yearGan ? `流年${yearGan.year}${yearGan.ganZhi}（${yearGan.shiShen}）` : ''}。${yunFavors ? '大运干支与喜用五行相合，较利于顺势推进。' : '大运干支未必尽合喜用，宜稳扎稳打、以可控投入为主。'} 流年只作节律参考，不作具体事件断言。`,
+    },
+    {
+      title: '五、神煞与行动参照',
+      source: '《渊海子平》神煞篇 · 仅作辅助参看',
+      content: `命局神煞：${result.shenSha.length ? [...new Map(result.shenSha.map((s) => [s.name, s])).values()].map((s) => s.name).join('、') : '四柱未逢常见神煞'}。神煞只作象意点缀，不凌驾于旺衰喜用之上。针对「${profile.label}」：${profile.actions.join('；')}。`,
+    },
+  ];
+
+  return {
+    id: `pro_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+    method: 'bazi',
+    analysis,
+    verdict: verdictText(tone, profile, condition),
+    tone,
+    sections,
+    timing: `${result.startYun}；可结合${curYun ? `${curYun.ganZhi}大运与流年${yearGan?.ganZhi || ''}` : '起运节点'}及${profile.label}的现实流程节点观察，不作具体日期承诺。`,
+    actions: profile.actions,
+    caveat: '※ 八字以四柱、旺衰、喜用、十神与大运流年为推演框架，属传统命理文化体系；出生时刻误差、流派取舍都会影响结论。以上仅供文化研习与自我反思，不构成人生、医疗、投资等决策建议。',
+    bazi: result,
   };
 }
 

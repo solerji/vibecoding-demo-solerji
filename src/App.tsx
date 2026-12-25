@@ -4,12 +4,11 @@ import { YijingPanel } from './components/YijingPanel';
 import { XiaoliurenPanel } from './components/XiaoliurenPanel';
 import { MeihuaPanel } from './components/MeihuaPanel';
 import { TarotPanel } from './components/TarotPanel';
-import { MemberReadingPanel } from './components/MemberReadingPanel';
 import { VipPanel } from './components/VipPanel';
 import { ArchivePanel } from './components/ArchivePanel';
 import type { BaziInput } from './core/bazi';
 
-type Tab = 'bazi' | 'yijing' | 'xiaoliuren' | 'meihua' | 'tarot' | 'pro' | 'archive' | 'vip';
+type Tab = 'bazi' | 'yijing' | 'xiaoliuren' | 'meihua' | 'tarot' | 'archive' | 'vip';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'bazi', label: '八字排盘', icon: '☯' },
@@ -17,7 +16,6 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'xiaoliuren', label: '小六壬', icon: '✦' },
   { id: 'meihua', label: '梅花易数', icon: '䷽' },
   { id: 'tarot', label: '塔罗占卜', icon: '🃏' },
-  { id: 'pro', label: '专业解卦', icon: '✧' },
   { id: 'archive', label: '命笺档案', icon: '卷' },
   { id: 'vip', label: '会员解牌', icon: '♛' },
 ];
@@ -35,18 +33,23 @@ export default function App() {
   };
 
   const refreshMembership = () => setMembershipVersion((v) => v + 1);
+  const openVip = () => setTab('vip');
 
   return (
     <div className="app-shell">
       <header className="app-header">
+        <div className="header-cloud" aria-hidden="true" />
         <div className="brand">
-          <div className="brand-mark">☯</div>
+          <div className="brand-mark"><span>易</span></div>
           <div>
             <h1>周易命理</h1>
             <p>观象授时 · 明理知机</p>
           </div>
         </div>
-        <div className="header-date">{new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
+        <div className="header-date">
+          <span className="header-seal">岁次</span>
+          {new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })}
+        </div>
       </header>
 
       <nav className="tab-bar">
@@ -60,12 +63,22 @@ export default function App() {
       </nav>
 
       <main className="main-content">
-        {tab === 'bazi' && <BaziPanel key={baziKey} initialInput={baziInput} />}
-        {tab === 'yijing' && <YijingPanel />}
-        {tab === 'xiaoliuren' && <XiaoliurenPanel />}
-        {tab === 'meihua' && <MeihuaPanel />}
-        {tab === 'tarot' && <TarotPanel onOpenVip={() => setTab('vip')} membershipVersion={membershipVersion} />}
-        {tab === 'pro' && <MemberReadingPanel onOpenVip={() => setTab('vip')} membershipVersion={membershipVersion} />}
+        {tab === 'bazi' && (
+          <BaziPanel key={baziKey} initialInput={baziInput}
+            onOpenVip={openVip} membershipVersion={membershipVersion} />
+        )}
+        {tab === 'yijing' && (
+          <YijingPanel onOpenVip={openVip} membershipVersion={membershipVersion} />
+        )}
+        {tab === 'xiaoliuren' && (
+          <XiaoliurenPanel onOpenVip={openVip} membershipVersion={membershipVersion} />
+        )}
+        {tab === 'meihua' && (
+          <MeihuaPanel onOpenVip={openVip} membershipVersion={membershipVersion} />
+        )}
+        {tab === 'tarot' && (
+          <TarotPanel onOpenVip={openVip} membershipVersion={membershipVersion} />
+        )}
         {tab === 'archive' && <ArchivePanel onLoadBazi={loadBazi} />}
         {tab === 'vip' && <VipPanel onMembershipChange={refreshMembership} />}
       </main>

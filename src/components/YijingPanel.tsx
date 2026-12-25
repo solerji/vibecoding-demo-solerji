@@ -1,21 +1,42 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ALL_HEXAGRAMS, getHexagram, type Hexagram } from '../core/yijing';
 import { castCoinHexagram } from '../core/meihua';
 import { YAO_NAMES } from '../core/yijing';
+import { createLiuYaoReading } from '../core/proReading';
 import { HexagramView } from './HexagramView';
+import { ProInterpretation } from './ProInterpretation';
 import { saveRecord } from '../core/storage';
 
 type CoinResult = ReturnType<typeof castCoinHexagram>;
 
-export const YijingPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
+interface Props {
+  onSaved?: () => void;
+  onOpenVip: () => void;
+  membershipVersion: number;
+}
+
+export const YijingPanel: React.FC<Props> = ({ onSaved, onOpenVip, membershipVersion }) => {
   const [tab, setTab] = useState<'coin' | 'library'>('coin');
   const [coin, setCoin] = useState<CoinResult | null>(null);
   const [selected, setSelected] = useState<Hexagram>(ALL_HEXAGRAMS[0]);
   const [query, setQuery] = useState('');
+  const [question, setQuestion] = useState('');
+  const [castSeq, setCastSeq] = useState(0);
+  const castAt = useMemo(() => new Date(), []);
+
+  const coinReading = useMemo(
+    () => coin ? createLiuYaoReading(question, coin.bits, coin.movingYaos, castAt) : null,
+    [coin, question, castAt],
+  );
+  const libraryReading = useMemo(
+    () => createLiuYaoReading(question, selected.id, [], castAt),
+    [selected, question, castAt],
+  );
 
   const cast = () => {
     const r = castCoinHexagram();
     setCoin(r);
+    setCastSeq((s) => s + 1);
     saveRecord({
       type: 'yijing',
       title: `六爻摇卦 · ${r.ben.fullName}${r.movingYaos.length ? `（${r.movingYaos.length}爻动）` : '（静卦）'}`,
@@ -86,6 +107,13 @@ export const YijingPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => 
                   </div>
                 ))}
               </div>
+              {coinReading && (
+                <ProInterpretation
+                  reading={coinReading} question={question} onQuestionChange={setQuestion}
+                  onOpenVip={onOpenVip} membershipVersion={membershipVersion}
+                  castSeq={castSeq} title="这一卦是什么意思"
+                />
+              )}
             </>
           )}
         </>
@@ -97,7 +125,7 @@ export const YijingPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => 
             <div className="hex-grid">
               {filtered.map((h) => (
                 <button key={h.id} className={`hex-item ${selected.id === h.id ? 'active' : ''}`}
-                  onClick={() => setSelected(h)}>
+                  onClick={() => { setSelected(h); setCastSeq((s) => s + 1); }}>
                   <span className="hex-num">{h.order}</span>
                   <span className="hex-sym">{h.symbol}</span>
                   <span className="hex-name">{h.name}</span>
@@ -124,6 +152,11 @@ export const YijingPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => 
               </div>
             ))}
           </div>
+          <ProInterpretation
+            reading={libraryReading} question={question} onQuestionChange={setQuestion}
+            onOpenVip={onOpenVip} membershipVersion={membershipVersion}
+            castSeq={castSeq} title="此卦专业解义"
+          />
         </>
       )}
       <p className="disclaimer">※ 六十四卦原文取自开源项目 freizl/yijing（MIT 许可），占断内容仅供文化娱乐参考。</p>
