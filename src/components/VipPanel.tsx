@@ -42,7 +42,7 @@ export const VipPanel: React.FC<Props> = ({ onMembershipChange }) => {
             <h2>会员解牌服务</h2>
             <p>解锁全牌阵与完整深度解读</p>
           </div>
-          <span className={`vip-status ${state.active ? 'on' : ''}`}>{state.active ? '会员生效中' : '未开通'}</span>
+          <span className={`vip-status ${state.active ? 'on' : ''}`}>{state.active ? (state.label || '会员生效中') : '未开通'}</span>
         </div>
         <div className="summary-box">
           {state.active ? (

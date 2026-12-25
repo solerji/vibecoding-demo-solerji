@@ -15,6 +15,7 @@ export interface MembershipState {
   activatedAt: string | null;
   expiresAt: string | null;
   codeUsed: string | null;
+  label?: string | null;
 }
 
 export const VIP_PLANS: VipPlan[] = [
@@ -24,11 +25,14 @@ export const VIP_PLANS: VipPlan[] = [
   { id: 'year', name: '年度会员', price: '¥288 / 年', days: 365, tag: '最划算', desc: '折合 ¥24 / 月，全年不限次深度解牌' },
 ];
 
-/** 内置演示兑换码；正式上线时可通过 VITE_VIP_CODES 环境变量或云端校验替换 */
+/** 内置演示与自用测试兑换码；正式上线时可通过 VITE_VIP_CODES 环境变量或云端校验替换 */
 const BUILTIN_CODES: Record<string, { plan: PlanId; days: number; label: string }> = {
   'ZHOUYI7DAY': { plan: 'trial', days: 7, label: '7 天体验会员' },
   'TAROTMONTH': { plan: 'month', days: 30, label: '月度会员' },
   'TAROTYEAR': { plan: 'year', days: 365, label: '年度会员' },
+  // 自用高级测试码：不限次深度解牌 + 全部会员专享牌阵
+  'PROHE6D4XV7': { plan: 'year', days: 365, label: '高级年度会员（测试）' },
+  'MASTERYLVB48LX': { plan: 'year', days: 3650, label: '高级尊享会员（测试）' },
 };
 
 const STATE_KEY = 'zhouyi_membership_v1';
@@ -53,7 +57,7 @@ export function normalizeCode(code: string): string {
 }
 
 export function getMembership(): MembershipState {
-  let state: MembershipState = { active: false, plan: null, activatedAt: null, expiresAt: null, codeUsed: null };
+  let state: MembershipState = { active: false, plan: null, activatedAt: null, expiresAt: null, codeUsed: null, label: null };
   try {
     const raw = localStorage.getItem(STATE_KEY);
     if (raw) state = { ...state, ...JSON.parse(raw) };
@@ -89,6 +93,7 @@ export function activateByCode(code: string): { ok: boolean; message: string; st
     activatedAt: new Date().toISOString(),
     expiresAt,
     codeUsed: key,
+    label: entry.label,
   };
   localStorage.setItem(STATE_KEY, JSON.stringify(state));
   return { ok: true, message: `开通成功：${entry.label}（有效期至 ${expiresAt.slice(0, 10)}）`, state };
