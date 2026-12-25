@@ -107,10 +107,22 @@ const PAIR_COMBOS: Record<string, string> = {
   '老鼠+镰刀': '及时果断止损，避免持续消耗',
 };
 
+/** 去掉句尾重复标点，供多条建议拼接使用 */
+function tidy(s: string): string {
+  return s.replace(/[。；;，,\s]+$/, '');
+}
+
 function lenormandPair(a: LenormandCard, b: LenormandCard): string {
   const key = `${a.name}+${b.name}`;
-  if (PAIR_COMBOS[key]) return `${a.name} × ${b.name}：${PAIR_COMBOS[key]}。`;
-  return `${a.name} × ${b.name}：${a.keywords.slice(0, 2).join('、')} 与 ${b.keywords.slice(0, 2).join('、')} 相连，${a.advice}`;
+  if (PAIR_COMBOS[key]) return `${a.name} × ${b.name}：${tidy(PAIR_COMBOS[key])}。`;
+  return `${a.name} × ${b.name}：${a.keywords.slice(0, 2).join('、')}叠加${b.keywords.slice(0, 2).join('、')}，${tidy(a.advice)}。`;
+}
+
+/** 三张竖向连读：用于雷诺曼九宫的列脉络 */
+function lenormandTriple(a: LenormandCard, b: LenormandCard, c: LenormandCard): string {
+  const kw = (x: LenormandCard) => x.keywords.slice(0, 2).join('、');
+  const lead = (x: LenormandCard) => tidy(x.advice.split(/[，,]/)[0]);
+  return `${a.name} → ${b.name} → ${c.name}：由${kw(a)}经${kw(b)}走向${kw(c)}，起手${lead(a)}，落点${lead(c)}。`;
 }
 
 /** 生成免费基础解读与会员深度解牌 */
@@ -154,9 +166,13 @@ export function interpretReading(reading: Omit<TarotReading, 'basicLines' | 'dee
     const reversalNote = reversals > 0 ? `其中 ${reversals} 张逆位，提示向内校准与放慢节奏的环节。` : '全为正位，能量流向相对顺畅。';
     const first = getWaiteCard(drawn[0].cardId);
     const last = getWaiteCard(drawn[drawn.length - 1].cardId);
-    const arc = drawn.length > 1 ? `牌阵由「${first.name}」起、以「${last.name}」收束：${first.upright[0]} 是起点，最终落向 ${last.upright[0]}。` : '';
-    deepLines.push(`【全局综合】${elementNote} ${majorNote} ${reversalNote} ${arc}`);
-    deepLines.push(`【行动清单】${drawn.slice(0, 3).map((d) => `${d.position}：${getWaiteCard(d.cardId).advice}`).join('；')}。`);
+    const firstKw = drawn[0].reversed ? first.reversed[0] : first.upright[0];
+    const lastKw = drawn[drawn.length - 1].reversed ? last.reversed[0] : last.upright[0];
+    const arc = drawn.length > 1
+      ? `牌阵由「${first.name}」起、以「${last.name}」收束：${firstKw} 是起点，最终落向 ${lastKw}。`
+      : '';
+    deepLines.push(`【全局综合】${elementNote} ${majorNote} ${reversalNote} ${arc}`.replace(/\s+/g, ' ').trim());
+    deepLines.push(`【行动清单】${drawn.slice(0, 3).map((d) => `${d.position}：${tidy(getWaiteCard(d.cardId).advice)}`).join('；')}。`);
   } else {
     const cards = drawn.map((d) => ({ d, card: getLenormandCard(d.cardId) }));
     let light = 0, shadow = 0;
@@ -169,14 +185,25 @@ export function interpretReading(reading: Omit<TarotReading, 'basicLines' | 'dee
         `核心：${card.meaning}\n感情：${card.love}｜事业：${card.career}\n建议：${card.advice}`,
       );
     }
+    const isGrid = spread.id === 'grid' && cards.length === 9;
     for (let i = 0; i < cards.length - 1; i++) {
-      deepLines.push(`【相邻连读】${lenormandPair(cards[i].card, cards[i + 1].card)}`);
+      // 九宫按行横读，不跨行相连
+      if (isGrid && i % 3 === 2) continue;
+      deepLines.push(`【${isGrid ? '行内连读' : '相邻连读'}】${lenormandPair(cards[i].card, cards[i + 1].card)}`);
+    }
+    if (isGrid) {
+      for (let col = 0; col < 3; col++) {
+        deepLines.push(`【竖读脉络 · 第${col + 1}列】${lenormandTriple(cards[col].card, cards[col + 3].card, cards[col + 6].card)}`);
+      }
     }
     const tone = shadow > light ? '阴影牌偏多，宜先处理阻碍与消耗，再谈推进。'
       : light > shadow ? '明亮牌占优，整体氛围顺遂，适合顺势而为。'
       : '明暗相当，结果取决于你下一步的具体选择。';
-    deepLines.push(`【全局综合】正面 ${light} 张、需留意 ${shadow} 张。${tone} 建议优先关注「${cards[0].card.name}」与「${cards[cards.length - 1].card.name}」之间的脉络。`);
-    deepLines.push(`【行动清单】${cards.slice(0, 3).map(({ card }) => `${card.name}：${card.advice}`).join('；')}。`);
+    const focus = isGrid
+      ? '建议以中心牌「' + cards[4].card.name + '」为轴，结合三行主题与三列脉络综合判断。'
+      : `建议优先关注「${cards[0].card.name}」与「${cards[cards.length - 1].card.name}」之间的脉络。`;
+    deepLines.push(`【全局综合】正面 ${light} 张、需留意 ${shadow} 张。${tone} ${focus}`);
+    deepLines.push(`【行动清单】${cards.slice(0, 3).map(({ card }) => `${card.name}：${tidy(card.advice)}`).join('；')}。`);
   }
 
   const qPrefix = question ? `针对「${question}」，` : '';

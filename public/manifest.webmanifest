@@ -1,13 +1,13 @@
 {
   "name": "周易命理 · 八字排盘与易数占卜",
   "short_name": "周易命理",
-  "description": "八字四柱排盘、六十四卦、小六壬占卜、梅花易数随机摇签",
+  "description": "八字四柱排盘、六十四卦、小六壬占卜、梅花易数随机摇签、韦特塔罗与雷诺曼解牌",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f6f1e7",
-  "theme_color": "#1c1917",
+  "background_color": "#ffffff",
+  "theme_color": "#6d4ac4",
   "lang": "zh-CN",
   "icons": [
     { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }

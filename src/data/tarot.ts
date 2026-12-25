@@ -66,12 +66,12 @@ const MAJOR_ROWS: MajorRow[] = [
 const SUITS: {
   key: 'wands' | 'cups' | 'swords' | 'pentacles';
   name: string; en: string; element: string; symbol: string;
-  theme: string; love: string; career: string;
+  trait: string; theme: string; love: string; career: string;
 }[] = [
-  { key: 'wands', name: '权杖', en: 'Wands', element: '火', symbol: '🔥', theme: '行动、热情与创造', love: '关系中的热度与主动', career: '项目推进、创业与表现' },
-  { key: 'cups', name: '圣杯', en: 'Cups', element: '水', symbol: '🏆', theme: '情感、直觉与联结', love: '情感与情绪流动', career: '协作氛围、创意与用户感受' },
-  { key: 'swords', name: '宝剑', en: 'Swords', element: '风', symbol: '⚔', theme: '思辨、沟通与决断', love: '对话、误解与边界', career: '策略、谈判与信息处理' },
-  { key: 'pentacles', name: '星币', en: 'Pentacles', element: '土', symbol: '🪙', theme: '实务、资源与积累', love: '现实承诺与长期经营', career: '财务、交付与职业稳定' },
+  { key: 'wands', name: '权杖', en: 'Wands', element: '火', symbol: '🔥', trait: '行动力', theme: '行动、热情与创造', love: '关系中的热度与主动', career: '项目推进、创业与表现' },
+  { key: 'cups', name: '圣杯', en: 'Cups', element: '水', symbol: '🏆', trait: '情感力', theme: '情感、直觉与联结', love: '情感与情绪流动', career: '协作氛围、创意与用户感受' },
+  { key: 'swords', name: '宝剑', en: 'Swords', element: '风', symbol: '⚔', trait: '思辨力', theme: '思辨、沟通与决断', love: '对话、误解与边界', career: '策略、谈判与信息处理' },
+  { key: 'pentacles', name: '星币', en: 'Pentacles', element: '土', symbol: '🪙', trait: '实务力', theme: '实务、资源与积累', love: '现实承诺与长期经营', career: '财务、交付与职业稳定' },
 ];
 
 type RankRow = [string, string, string[], string[], string, string, string];
@@ -114,8 +114,8 @@ function buildWaiteDeck(): WaiteCard[] {
         symbol: suit.symbol,
         element: suit.element,
         astrology: `${suit.element}元素 · ${suit.name}`,
-        upright: [...rank[2], suit.name],
-        reversed: [...rank[3], suit.name],
+        upright: [...rank[2], suit.trait],
+        reversed: [...rank[3], suit.trait],
         meaningUpright: fill(rank[4]),
         meaningReversed: fill(rank[5]),
         advice: fill(rank[6]),
