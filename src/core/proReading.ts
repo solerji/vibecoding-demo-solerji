@@ -4,6 +4,7 @@ import {
   type LiuYaoChart, type LiuYaoLine, type WuXing,
 } from './liuyao';
 import { classifyQuestion, type QuestionAnalysis } from './question';
+import { buildPlainReading, type PlainEvidence, type PlainReading, type PlainTone } from './plainReading';
 import { YAO_NAMES } from './yijing';
 import { castMeihua, type MeihuaResult } from './meihua';
 import { drawReading, interpretReading, getSpread, type SpreadId, type TarotReading } from './tarot';
@@ -25,8 +26,10 @@ export interface ProReading {
   method: ProMethod;
   analysis: QuestionAnalysis;
   verdict: string;
-  tone: '顺势' | '可调' | '宜守' | '待定';
+  tone: PlainTone;
   sections: ProSection[];
+  /** 白话结论：直接回答用户实际问的那件事 */
+  plain: PlainReading;
   timing: string;
   actions: string[];
   caveat: string;
@@ -108,6 +111,21 @@ function verdictText(tone: ProReading['tone'], profile: QuestionAnalysis['profil
     待定: '卦象信息尚不聚焦，宜先厘清问题或待条件明朗',
   }[tone];
   return `${prefix}；关键前提：${condition}`;
+}
+
+const METHOD_NOTE: Record<ProMethod, string> = {
+  liuyao: '按六爻的老规矩推：先看你要的那件事有没有底气，再看变化、双方关系和卦里的老话。',
+  meihua: '按梅花易数推：看眼下格局、中途会经过什么、最后往哪走。',
+  xiaoliuren: '按小六壬推：起因、过程、结果连起来看，以最后落到的那一宫定调。',
+  bazi: '按八字推：看你本身的承接力、有利的方向，以及这几年走到哪一步。',
+  waite: '按韦特塔罗推：结合抽到的位置、牌面朝向与相邻牌的关系读。',
+  lenormand: '按雷诺曼推：以中间那张牌为主，连读相邻、横行与竖列。',
+};
+
+/** 统一挂白话结论，并把首页判词换成看得懂的一句话 */
+function finishReading(r: Omit<ProReading, 'plain'>, evidence: PlainEvidence): ProReading {
+  const plain = buildPlainReading(r.analysis, r.tone, evidence, METHOD_NOTE[r.method]);
+  return { ...r, plain, verdict: plain.headline };
 }
 
 /** 会员专业解卦：六爻纳甲（主推，按《卜筮正宗》《增删卜易》六步体例） */
@@ -257,7 +275,41 @@ export function createLiuYaoReading(question: string, bits: string, movingYaos: 
   ];
   const caveat = `※ 装卦（八宫、世应、纳支、六亲、六神、月日）为可复核的规则推算；取用神与断吉凶属传统解释体系，不同流派或有分歧。以上为传统文化研习与自我反思参考，不构成医疗、法律、投资或现实决策建议。${profile.pitfalls.length ? ' 常见读偏：' + profile.pitfalls.join('；') + '。' : ''}`;
 
-  return {
+  const yongKong = yong ? isKong(chart, yong.naZhi) : false;
+  const yongPo = yong ? isYuePo(chart, yong.naZhi) : false;
+  const yongWang = yong ? wangShuaiOf(yong.naZhiWx, chart.yueJianWx) : '';
+  const yongDay = yong ? relationOf(chart.riZhiWx, yong.naZhiWx) : '比和';
+  const evidence: PlainEvidence = {
+    sign: `${chart.ben.fullName}${chart.movingYaos.length ? `（${chart.movingYaos.length} 爻动）→ ${chart.bian.fullName}` : '（静卦）'}`,
+    positives: [
+      ...(yongWang === '旺' || yongWang === '相' ? ['你要的那件事眼下底气足，有支撑它落地的条件'] : []),
+      ...(yongDay === '生' || yongDay === '比和' ? ['当下的外部环境在帮你，不是拖后腿'] : []),
+      ...(chart.lines.some((l) => l.isMoving && yong && relationOf(l.naZhiWx, yong.naZhiWx) === '生') ? ['有新的变化正在往有利的方向推'] : []),
+      ...(relationOf(ying.naZhiWx, shi.naZhiWx) === '生' ? ['对方或外部条件在向你这边靠'] : []),
+    ],
+    negatives: [
+      ...(yongKong ? ['事情还没真正落实，多半卡在手续、资料或对方没给准话'] : []),
+      ...(yongPo ? ['根基有缺口，先修补条件比催进度有用'] : []),
+      ...(yongDay === '克' ? ['外部有力量压着这件事，推进会吃力'] : []),
+      ...(syRel === '相冲' ? ['双方想法不一致，容易来回反复'] : []),
+      ...(!yong ? ['卦里没直接出现你要的那件事，说明它还没显形'] : []),
+    ],
+    change: chart.movingYaos.length ? `有 ${chart.movingYaos.length} 处变化点，说明事情正在动，不是停在原样` : '六处都静，眼下格局还没启动，先别急着催',
+    relation: syRel === '相合' ? '双方有牵引、好沟通，但要防反复'
+      : syRel === '相冲' ? '双方立场相背，先对齐再谈推进'
+        : relationOf(ying.naZhiWx, shi.naZhiWx) === '生' ? '外部条件偏向你这边'
+          : relationOf(shi.naZhiWx, ying.naZhiWx) === '克' ? '你能推得动，但会比较费劲'
+            : '双方力量相当，谈不上谁占优势',
+    classic: chart.movingYaos.length ? '有变化点时看变化往哪走，别只盯吉凶字眼' : '静卦以整体格局为准，不必自己催动',
+    condition: yongKong ? '把手续、资料或对方的明确确认拿到手'
+      : yongPo ? '先把根基上的缺口补好'
+        : syRel === '相冲' ? '找对方做一次立场对齐'
+          : yongDay === '克' ? '等外部压力减弱，或找到能帮上忙的人'
+            : '把已经谈好的条件落实成可核对的东西',
+    timingHint: yongKong ? '这件事真正落实之后的一到两个月' : chart.movingYaos.length ? '变化被引动的近期（数周内）' : '接下来一两个月',
+  };
+
+  return finishReading({
     id: `pro_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
     method: 'liuyao',
@@ -269,7 +321,7 @@ export function createLiuYaoReading(question: string, bits: string, movingYaos: 
     actions,
     caveat,
     chart,
-  };
+  }, evidence);
 }
 
 /** 会员专业解卦：梅花易数（体用诀 + 本互变 + 卦爻辞） */
@@ -301,7 +353,19 @@ export function createMeihuaReading(question: string, result?: MeihuaResult): Pr
   ];
   const tone: ProReading['tone'] = m.relation.fortune === '吉' ? '顺势' : m.relation.fortune === '平' ? '可调' : '宜守';
   const timing = `应期参考：取生扶体卦之卦气，如${SEASON_OF_WX[m.ti.wuxing]}或体卦${m.ti.wuxing}当令之日月；${analysis.timeHint !== '未限定具体时限' ? `与所问「${analysis.timeHint}」对照。` : ''}仅作时段提示，不作具体日期承诺。`;
-  return {
+  const good = m.relation.fortune === '吉';
+  const bad = m.relation.fortune === '凶';
+  const evidence: PlainEvidence = {
+    sign: `${m.ben.fullName}（第 ${m.movingYao} 爻动）→ ${m.bian.fullName}`,
+    positives: good ? ['眼下的主客关系对你有利，事情有顺着走的底子'] : [],
+    negatives: bad ? ['主客关系对你不太友好，硬推容易消耗自己'] : [],
+    change: `中途会经历「${m.hu.fullName}」这段过程，最后落到「${m.bian.fullName}」`,
+    relation: good ? '你这边比事情本身更有主动权' : bad ? '外部牵制偏大，先减负再谈推进' : '双方差不多，成不成主要看具体条件',
+    classic: '现状、过程、结果要连起来看，别只盯一个卦名',
+    condition: bad ? '先把消耗你的那部分减下来' : '把中途最容易卡住的环节预先安排好',
+    timingHint: '接下来一两个月',
+  };
+  return finishReading({
     id: `pro_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
     method: 'meihua',
@@ -313,7 +377,7 @@ export function createMeihuaReading(question: string, result?: MeihuaResult): Pr
     actions: profile.actions,
     caveat: '※ 梅花易数以象数体用为主，须结合事理常情变通，忌胶柱鼓瑟；外应仅作辅助。以上为传统文化研习与娱乐参考，不构成现实决策建议。',
     meihua: m,
-  };
+  }, evidence);
 }
 
 /** 会员专业解卦：韦特塔罗 / 雷诺曼（问题导向牌阵解读） */
@@ -343,7 +407,18 @@ export function createTarotReading(
   ];
   const shadow = deck === 'lenormand' ? t.deepLines.join('').includes('阴影牌偏多') : t.deepLines.join('').includes('逆位') && t.basicLines.length > 3;
   const tone: ProReading['tone'] = shadow ? '可调' : '顺势';
-  return {
+  const revCount = t.drawn.filter((d) => d.reversed).length;
+  const evidence: PlainEvidence = {
+    sign: `${spread.name}（${t.drawn.length} 张）`,
+    positives: shadow ? ['牌里给了明确的行动提示，能落到具体事上'] : ['牌面整体顺，没有明显的反向信号'],
+    negatives: revCount >= Math.ceil(t.drawn.length / 2) ? [`有 ${revCount} 张逆位，提示内部犹豫或节奏被拖住`] : [],
+    change: `抽到 ${t.drawn.length} 张牌，${deck === 'waite' ? '按位置一张张对照你问的事' : '按中心牌与相邻牌连起来读'}`,
+    relation: '重点看「你这边」和「外部条件」有没有对上',
+    classic: '牌面提示的是倾向与容易忽略的地方，不是写死的结果',
+    condition: '把牌面提示的那一步变成一次能验证的具体行动',
+    timingHint: '接下来几周',
+  };
+  return finishReading({
     id: `pro_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     createdAt: t.createdAt,
     method: deck,
@@ -355,7 +430,7 @@ export function createTarotReading(
     actions: profile.actions,
     caveat: '※ 塔罗与雷诺曼为西方传统象征卡牌，解读属象征性文本推演，仅供文化研习与自我反思，不构成现实决策建议。',
     tarot: t,
-  };
+  }, evidence);
 }
 
 /** 小六壬专业解卦（三宫连断 + 末宫定吉凶 + 分类参断） */
@@ -393,7 +468,23 @@ export function createXiaoLiuRenReading(question: string, result: XiaoLiuRenResu
     },
   ];
 
-  return {
+  const evidence: PlainEvidence = {
+    sign: `${result.monthGod.name} → ${result.dayGod.name} → ${g.name}（末宫 ${g.fortune}）`,
+    positives: g.fortune === '大吉' || g.fortune === '吉' ? [`末宫落在「${g.name}」，整体偏向顺`] : [],
+    negatives: g.name === '空亡' ? ['末宫空亡，容易白忙一场或信息不实']
+      : g.name === '赤口' ? ['末宫赤口，容易卡在口舌和条款上']
+        : g.name === '留连' ? ['末宫留连，事情会拖，急不来'] : [],
+    change: `从${result.monthGod.name}（起因）经${result.dayGod.name}（过程）走到${g.name}（结果）`,
+    relation: '三宫连起来看，别只盯最后一个字',
+    classic: (g.quick || '按末宫的性子安排节奏').replace(/[。；]+$/, ''),
+    condition: g.name === '空亡' ? '先确认信息真实、能落地，别接空头承诺'
+      : g.name === '留连' ? '把一直拖着的那个环节走完'
+        : g.name === '赤口' ? '先把条款和分歧落到书面'
+          : '按三宫递进的节奏一步步走',
+    timingHint: (g.timing || '近期几天到一两个月').replace(/[。；]+$/, '').slice(0, 40),
+  };
+
+  return finishReading({
     id: `pro_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
     method: 'xiaoliuren',
@@ -405,7 +496,7 @@ export function createXiaoLiuRenReading(question: string, result: XiaoLiuRenResu
     actions: [...profile.actions, ...(g.name === '赤口' ? ['涉及条款与沟通，先落书面、避免口头争执'] : []), ...(g.name === '空亡' ? ['先确认信息是否真实可落地，暂缓空头承诺'] : [])],
     caveat: '※ 小六壬属民间简便占法，以三宫顺数与末宫断为主，宜结合事理常情参看。以上为传统文化研习与娱乐参考，不构成现实决策建议。',
     xiaoliuren: result,
-  };
+  }, evidence);
 }
 
 /** 八字专业解卦（子平体例：日主旺衰 → 喜用 → 按问题取十神 → 大运流年） */
@@ -473,7 +564,25 @@ export function createBaziReading(question: string, result: BaziResult): ProRead
     },
   ];
 
-  return {
+  const evidence: PlainEvidence = {
+    sign: `四柱 ${result.pillars.map((p) => p.gan + p.zhi).join(' ')}`,
+    positives: [
+      ...(result.strength === '中和' ? ['命局本身比较均衡，抗压和承接能力不差'] : []),
+      ...(hits.length ? [`命局里能找到与「${profile.label}」对应的位置，这类事不是全无根`] : []),
+      ...(yunFavors ? ['当前大运的方向对你有利，适合顺势安排'] : []),
+    ],
+    negatives: [
+      ...(!hits.length ? ['命局里这类事没有明显落点，更多要靠后天经营'] : []),
+      ...(!yunFavors ? ['大运方向与有利条件不完全同步，投入要可控'] : []),
+    ],
+    change: curYun ? `现在走${curYun.ganZhi}这步大运${yearGan ? `，今年是${yearGan.ganZhi}` : ''}` : '尚未起运，按现实节奏走',
+    relation: '命局给的是长期倾向，具体这件事仍要看眼下条件',
+    classic: '八字看的是节律与偏向，不替你决定某一件事',
+    condition: '把所问之事落成一个有时间、有标准的具体动作',
+    timingHint: curYun ? `${curYun.ganZhi}这步大运内、今年之内` : '接下来一两年',
+  };
+
+  return finishReading({
     id: `pro_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
     method: 'bazi',
@@ -485,7 +594,7 @@ export function createBaziReading(question: string, result: BaziResult): ProRead
     actions: profile.actions,
     caveat: '※ 八字以四柱、旺衰、喜用、十神与大运流年为推演框架，属传统命理文化体系；出生时刻误差、流派取舍都会影响结论。以上仅供文化研习与自我反思，不构成人生、医疗、投资等决策建议。',
     bazi: result,
-  };
+  }, evidence);
 }
 
 export const PRO_METHODS: { id: ProMethod; name: string; desc: string; icon: string }[] = [

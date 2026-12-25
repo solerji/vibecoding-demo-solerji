@@ -453,6 +453,8 @@ input:focus, select:focus { border-color: var(--purple); box-shadow: 0 0 0 2px r
 .chevron { color: var(--muted); flex: 0 0 auto; }
 .record-body { padding: 0 11px 9px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--line); }
 .record-body p { margin: 7px 0; }
+.record-body .record-verdict { font-size: 13px; line-height: 1.8; color: var(--purple-deep); background: var(--purple-mist); border-left: 3px solid var(--purple); border-radius: 0 5px 5px 0; padding: 7px 9px; }
+.record-body .record-raw { font-size: 11px; color: var(--muted); }
 
 /* 日期时间严格输入 */
 .format-hint { font-style: normal; font-weight: 400; font-size: 10px; color: var(--purple); background: var(--purple-soft); padding: 1px 6px; border-radius: 3px; margin-left: 4px; }
@@ -565,28 +567,30 @@ input:focus, select:focus { border-color: var(--purple); box-shadow: 0 0 0 2px r
 .pro-section-body { font-size: 12.5px; color: #4c435e; white-space: pre-line; line-height: 1.75; }
 
 .pro-inline { background: linear-gradient(180deg, #ffffff 0%, #fdfbff 100%); }
-.pro-scroll {
-  border: 1px solid var(--purple-line); border-radius: 7px; padding: 12px 12px 10px; margin: 10px 0;
-  background:
-    radial-gradient(circle at 96% 6%, rgba(109,74,196,.08), transparent 36%),
-    linear-gradient(135deg, #ffffff 0%, #f6f1ff 100%);
-  box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 4px rgba(216, 201, 245, .55);
-}
-.pro-scroll-head { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
 .pro-seal {
   width: 27px; height: 27px; flex: 0 0 auto; display: grid; place-items: center;
   background: linear-gradient(145deg, var(--purple-seal), #612f8c); color: #fff;
   font-family: var(--serif); font-size: 16px; border-radius: 3px;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.6);
 }
-.pro-scroll-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pro-scroll-title b { font-family: var(--serif); font-size: 14px; letter-spacing: 1px; color: var(--purple-deep); }
-.pro-verdict {
-  font-family: var(--serif); font-size: 16px; line-height: 1.75; letter-spacing: .5px;
-  color: var(--ink); font-weight: 600; padding: 2px 0 8px;
+.pro-plain {
+  min-width: 0; border: 1px solid var(--purple-line); border-radius: 7px; padding: 12px 12px 11px; margin: 10px 0;
+  background:
+    radial-gradient(circle at 96% 6%, rgba(109,74,196,.08), transparent 36%),
+    linear-gradient(135deg, #ffffff 0%, #f6f1ff 100%);
+  box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 4px rgba(216, 201, 245, .55);
 }
-.pro-meta { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 11px; color: var(--muted); border-top: 1px dashed var(--purple-line); padding-top: 7px; }
-.pro-meta b { color: var(--purple-deep); }
+.pro-echo { font-size: 12px; color: var(--muted); background: var(--purple-soft); border-radius: 4px; padding: 5px 9px; margin-bottom: 9px; overflow-wrap: anywhere; }
+.pro-headline { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 4px; }
+.pro-headline b { font-family: var(--serif); font-size: 17px; line-height: 1.5; color: var(--ink); font-weight: 700; min-width: 0; }
+.pro-answer { font-size: 13.5px; line-height: 1.85; color: #3a3050; margin: 4px 0 8px; }
+.pro-plain .sub-title.small { margin-top: 10px; }
+.pro-reasons { margin: 4px 0 8px; }
+.pro-ifthen { border-left: 3px solid var(--purple); background: #fff; padding: 8px 10px; border-radius: 0 5px 5px 0; font-size: 12.5px; color: #4c435e; line-height: 1.8; margin: 8px 0; }
+.pro-soft { font-size: 12px; color: var(--muted); margin: 6px 0 0; line-height: 1.75; }
+.pro-method-note { font-size: 11px; color: var(--muted); border-top: 1px dashed var(--purple-line); padding-top: 7px; margin: 9px 0 0; }
+.pro-evidence-toggle { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 10px; }
+.pro-evidence-toggle .hint { margin: 0; font-size: 11px; }
 .pro-unlock { margin-top: 8px; }
 .pro-layers { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .pro-layer {
@@ -633,5 +637,6 @@ input:focus, select:focus { border-color: var(--purple); box-shadow: 0 0 0 2px r
   .tarot-card-name { font-size: 12px; }
   .tarot-card-symbol { font-size: 23px; }
   .vip-benefits, .plan-grid { grid-template-columns: 1fr; }
-  .pro-verdict { font-size: 15px; }
+  .pro-headline b { font-size: 15px; }
+  .pro-plain { padding: 10px 9px; }
 }

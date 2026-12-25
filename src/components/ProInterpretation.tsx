@@ -20,15 +20,15 @@ const TONE_CLASS: Record<ProReading['tone'], string> = {
 };
 
 const METHOD_LABEL: Record<ProReading['method'], string> = {
-  liuyao: '六爻纳甲 · 卦书体例',
-  meihua: '梅花易数 · 体用诀',
-  xiaoliuren: '小六壬 · 三宫连断',
-  bazi: '子平八字 · 旺衰喜用',
-  waite: '韦特塔罗 · 问题导向',
-  lenormand: '雷诺曼 · 相邻连读',
+  liuyao: '六爻摇卦',
+  meihua: '梅花易数',
+  xiaoliuren: '小六壬',
+  bazi: '八字排盘',
+  waite: '韦特塔罗',
+  lenormand: '雷诺曼',
 };
 
-/** 内嵌在各大类结果下的「按问题专业解卦」：起卦即得判词，会员直接展开典籍分层解读 */
+/** 内嵌在各大类结果下：先把卦/牌翻成看得懂的白话结论，再附可展开的典籍依据 */
 export const ProInterpretation: React.FC<Props> = ({
   reading, question, onQuestionChange, onOpenVip,
   membershipVersion, castSeq, title, focusLabel,
@@ -36,10 +36,13 @@ export const ProInterpretation: React.FC<Props> = ({
   const quota = useMemo(() => getDeepReadQuota(), [membershipVersion]);
   const [unlocked, setUnlocked] = useState(quota.isVip);
   const [notice, setNotice] = useState('');
+  const [showEvidence, setShowEvidence] = useState(false);
+  const plain = reading.plain;
 
   useEffect(() => {
     setUnlocked(quota.isVip);
     setNotice('');
+    setShowEvidence(false);
   }, [castSeq, quota.isVip]);
 
   const openFull = () => {
@@ -50,13 +53,13 @@ export const ProInterpretation: React.FC<Props> = ({
       return;
     }
     setUnlocked(true);
-    setNotice(res.message || '已启封本次完整解卦');
+    setNotice(res.message || '已启封完整依据');
     saveRecord({
       type: 'pro',
-      title: `专业解卦 · ${reading.analysis.profile.label} · ${(question || reading.analysis.raw).trim().slice(0, 16) || '通盘'}`,
+      title: `解卦 · ${reading.analysis.profile.label} · ${(question || reading.analysis.raw).trim().slice(0, 16) || '通盘'}`,
       payload: {
-        id: reading.id, method: reading.method, verdict: reading.verdict,
-        tone: reading.tone, question: question || reading.analysis.raw,
+        id: reading.id, method: reading.method, verdict: plain.headline,
+        answer: plain.answer, tone: reading.tone, question: question || reading.analysis.raw,
       },
     });
   };
@@ -66,12 +69,12 @@ export const ProInterpretation: React.FC<Props> = ({
       <div className="ornament-line"><span>◆</span></div>
       <div className="card-title">
         <span className="title-mark seal">判</span>
-        <h2>{title || '专业解卦'}</h2>
+        <h2>{title || '这一卦是什么意思'}</h2>
         <span className="tag">{METHOD_LABEL[reading.method]}</span>
       </div>
 
       <div className="field">
-        <span>结合你所问的具体一件事（改问题即重解，无需重新起卦）</span>
+        <span>写下你要问的那件具体的事（改问题就重解，不用重新起卦）</span>
         <input className="search-input" type="text" maxLength={120}
           placeholder="例如：未来三个月这笔合作款能否按时收回？"
           value={question} onChange={(e) => onQuestionChange(e.target.value)} />
@@ -81,56 +84,74 @@ export const ProInterpretation: React.FC<Props> = ({
               onClick={() => onQuestionChange(s.text)}>{s.text}</button>
           ))}
         </div>
+        <p className="field-help">下方的结论会跟着输入实时更新；写清「哪件事 + 想要什么结果 + 多久」，答案会更贴合实际。</p>
       </div>
 
-      <div className="pro-scroll">
-        <div className="pro-scroll-head">
+      <div className="pro-plain">
+        <div className="pro-echo">{plain.echo}</div>
+        <div className="pro-headline">
           <span className="pro-seal">断</span>
-          <div className="pro-scroll-title">
-            <b>{reading.analysis.profile.icon} {reading.analysis.profile.label}</b>
-            <span className={`tone-badge ${TONE_CLASS[reading.tone]}`}>{reading.tone}</span>
-          </div>
+          <b>{plain.headline}</b>
+          <span className={`tone-badge ${TONE_CLASS[reading.tone]}`}>{reading.tone}</span>
         </div>
-        <div className="pro-verdict">{reading.verdict}</div>
-        <div className="pro-meta">
-          <span>{focusLabel || '取用焦点'}：<b>{reading.analysis.profile.yongShen}</b></span>
-          <span>时间线索：{reading.analysis.timeHint}</span>
-        </div>
+        <p className="pro-answer">{plain.answer}</p>
+
+        <div className="sub-title small">为什么这么说</div>
+        <ul className="plain-list pro-reasons">
+          {plain.reasons.map((s, i) => <li key={i}>{s}</li>)}
+        </ul>
+        <div className="pro-ifthen">{plain.ifThen}</div>
+
+        <div className="sub-title small">接下来可以这么做</div>
+        <ol className="plain-list">
+          {plain.nextSteps.map((a, i) => <li key={i}>{a}</li>)}
+        </ol>
+        <p className="pro-soft">{plain.timing}</p>
+        <p className="pro-soft">{plain.backgroundNote}</p>
+        <p className="pro-method-note">{plain.methodNote}</p>
       </div>
 
       {!unlocked ? (
         <div className="vip-lock pro-unlock">
           <div className="vip-lock-badge">✦ 会员专享 · 卦书体例全解</div>
-          <p>启封后可看：{reading.sections.length} 层典籍依据（逐节标注出处）、应期线索与针对「{reading.analysis.profile.label}」的行动建议。</p>
+          <p>上面的白话结论已经可以直接看。想核对「这一卦是怎么推出来的」，启封后可展开 {reading.sections.length} 层典籍依据（逐节标注出处）、传统应期线索与完整建议。</p>
           <p className="hint">{quota.isVip
             ? '您已是会员，点击下方按钮立即启封。'
             : quota.remaining > 0
               ? `今日尚余 ${quota.remaining} 次免费体验，或开通会员永久不限次。`
               : '今日免费体验已用完，开通会员即可不限次启封。'}</p>
           <button className="btn primary" onClick={openFull}>
-            {quota.isVip ? '启 封 完 整 解 卦' : quota.remaining > 0 ? '使用今日免费体验启封' : '开 通 会 员 解 卦'}
+            {quota.isVip ? '启 封 完 整 依 据' : quota.remaining > 0 ? '使用今日免费体验启封' : '开 通 会 员 解 卦'}
           </button>
           {notice && <p className="field-help">{notice}</p>}
         </div>
       ) : (
         <>
           {notice && <p className="field-help">{notice}</p>}
-          <div className="pro-layers">
-            {reading.sections.map((s, i) => (
-              <details className="pro-layer" key={i} open={i < 2}>
-                <summary><span className="pro-layer-num">{String(i + 1).padStart(2, '0')}</span><b>{s.title}</b><span className="pro-source">{s.source}</span></summary>
-                <div className="pro-section-body">{s.content}</div>
-              </details>
-            ))}
+          <div className="pro-evidence-toggle">
+            <button className="btn tiny ghost" type="button" onClick={() => setShowEvidence(!showEvidence)}>
+              {showEvidence ? '收起推演依据' : `展开推演依据（${reading.sections.length} 层）`}
+            </button>
+            <span className="hint">想看术语、出处与装卦过程再展开</span>
           </div>
-          <div className="pro-timing">
-            <b>应期线索：</b>{reading.timing}
-          </div>
-          <div className="sub-title small">针对「{reading.analysis.profile.label}」的可行建议</div>
-          <ol className="plain-list">
-            {reading.actions.map((a, i) => <li key={i}>{a}</li>)}
-          </ol>
-          <p className="disclaimer" style={{ textAlign: 'left', marginTop: 10 }}>{reading.caveat}</p>
+          {showEvidence && (
+            <>
+              <div className="pro-layers">
+                {reading.sections.map((s, i) => (
+                  <details className="pro-layer" key={i} open={i < 2}>
+                    <summary><span className="pro-layer-num">{String(i + 1).padStart(2, '0')}</span><b>{s.title}</b><span className="pro-source">{s.source}</span></summary>
+                    <div className="pro-section-body">{s.content}</div>
+                  </details>
+                ))}
+              </div>
+              <div className="pro-timing"><b>传统应期线索：</b>{reading.timing}</div>
+              <div className="sub-title small">针对「{reading.analysis.profile.label}」的传统建议</div>
+              <ol className="plain-list">
+                {reading.actions.map((a, i) => <li key={i}>{a}</li>)}
+              </ol>
+              <p className="disclaimer" style={{ textAlign: 'left', marginTop: 10 }}>{reading.caveat}</p>
+            </>
+          )}
         </>
       )}
     </div>

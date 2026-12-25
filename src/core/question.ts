@@ -203,6 +203,16 @@ const TIME_PATTERNS = [
   /(今年|明年|本月|下周|这周|近期|短期内|年底|上半年|下半年)/,
 ];
 
+export type AskType = 'can' | 'should' | 'when' | 'how' | 'what' | 'unknown';
+
+const ASK_RULES: Array<[AskType, RegExp, string]> = [
+  ['should', /该不该|要不要|值不值|是否应该|该.*还是|选.*还是|要不要|是否要/, '该不该做'],
+  ['when', /什么时候|何时|多久|哪天|几月|几号|什么时候能/, '什么时候'],
+  ['how', /怎么办|如何|怎样才能|怎么才能|怎样|该怎么|怎么/, '怎么做'],
+  ['what', /会怎样|结果如何|走向|结局|发展如何|最后会|后续会/, '会怎样'],
+  ['can', /能不能|能否|可以吗|可否|有没有(机会|可能|希望)|会不会|能顺利|能否按时|是否|[吗?？]/, '能不能成'],
+];
+
 export interface QuestionAnalysis {
   raw: string;
   profile: DirectionProfile;
@@ -210,6 +220,39 @@ export interface QuestionAnalysis {
   timeHint: string;
   isConcrete: boolean;
   suggestion: string;
+  /** 用户真正问的那件事（去掉时间词与礼貌语后的短句） */
+  subject: string;
+  /** 用于结论中的短焦点，避免长句撑破版式 */
+  focus: string;
+  askType: AskType;
+  askLabel: string;
+  /** 用户提到的现实背景/条件，如「已经投了简历」「对方一直没给准话」 */
+  background: string;
+}
+
+/** 从问题里拆出「问的是哪件事」「怎么问的」「已有什么现实条件」 */
+function parseSpecifics(text: string, timeHint: string): Pick<QuestionAnalysis, 'subject' | 'focus' | 'askType' | 'askLabel' | 'background'> {
+  const clauses = text.split(/[，,。；;！!？?\n]/).map((s) => s.trim()).filter(Boolean);
+  const askRe = /能不能|能否|该不该|要不要|什么时候|何时|怎么办|如何|怎样|会怎样|结果如何|有没有|会不会|可以吗|[?？吗]/;
+  const main = clauses.find((c) => askRe.test(c)) || [...clauses].sort((a, b) => b.length - a.length)[0] || text;
+  const background = clauses
+    .filter((c) => c !== main && /已经|已|目前|现在|刚|之前|之前|因为|但是|不过|可是|虽然|对方|老板|客户|领导|上次|一直/.test(c))
+    .join('；').slice(0, 60);
+
+  let subject = main
+    .replace(/^(请问|想问下|想问|帮我看下|帮我看|帮我算|求测|占问|看看)\s*/, '')
+    .replace(/[?？啊呀吧]/g, '')
+    .trim();
+  if (timeHint !== '未限定具体时限') subject = subject.replace(timeHint, '').trim();
+  subject = subject.replace(/^(我|我们|本人)(的)?/, '').trim() || main || '这件事（先写下具体问题）';
+  const focus = subject.length > 26 ? subject.slice(0, 25) + '…' : subject;
+
+  let askType: AskType = 'unknown';
+  let askLabel = '这件事';
+  for (const [type, re, label] of ASK_RULES) {
+    if (re.test(text)) { askType = type; askLabel = label; break; }
+  }
+  return { subject, focus, askType, askLabel, background };
 }
 
 export function classifyQuestion(raw: string): QuestionAnalysis {
@@ -226,9 +269,9 @@ export function classifyQuestion(raw: string): QuestionAnalysis {
   const timeHint = TIME_PATTERNS.map((p) => text.match(p)?.[0]).filter(Boolean).join('、') || '未限定具体时限';
   const isConcrete = text.length >= 8 && (best.hits.length > 0 || /[?？]/.test(text));
   const suggestion = isConcrete
-    ? '问题聚焦清晰，可按「一事一用神」体例断卦。'
-    : '建议把问题写得更具体（对象 + 动作 + 时间范围），例如「未来三个月这份合作能否签约」，用神会更明确。';
-  return { raw: text, profile, matched: best.hits, timeHint, isConcrete, suggestion };
+    ? '问题已经具体到一件事，下面直接按这件事给结论。'
+    : '建议把问题写具体一点：说清「哪件事 + 想要什么结果 + 大概多久」，例如「未来三个月这份合作能否签约」，结论会更贴合实际。';
+  return { raw: text, profile, matched: best.hits, timeHint, isConcrete, suggestion, ...parseSpecifics(text, timeHint) };
 }
 
 export const SAMPLE_QUESTIONS: { cat: QuestionCategory; text: string }[] = [

@@ -1,6 +1,18 @@
 import React, { useState } from 'react';
 import { loadRecords, loadProfiles, deleteRecord, deleteProfile, clearRecords, type DivinationRecord, type BaziProfile } from '../core/storage';
 import type { BaziInput } from '../core/bazi';
+import { createLiuYaoReading } from '../core/proReading';
+
+/** 把档案里的六爻记录还原成当时的一句话结论，避免只留下一串卦象编码 */
+function yijingPlain(payload: unknown): string | null {
+  const p = payload as { bits?: string; movingYaos?: number[]; castAt?: string };
+  if (!p?.bits || p.bits.length !== 6) return null;
+  try {
+    const at = p.castAt ? new Date(p.castAt) : new Date();
+    const r = createLiuYaoReading('', p.bits, p.movingYaos || [], at);
+    return `${r.plain.headline}。${r.plain.answer}`;
+  } catch { return null; }
+}
 
 const TYPE_LABEL: Record<DivinationRecord['type'], string> = {
   bazi: '八字', xiaoliuren: '小六壬', meihua: '梅花易数', yijing: '六爻卦', tarot: '塔罗', pro: '专业解卦',
@@ -91,7 +103,17 @@ export const ArchivePanel: React.FC<Props> = ({ onRecordsChange, onLoadBazi }) =
                       <p>动爻第 {(r.payload as { movingYao?: number }).movingYao} 爻 · 卦象 {(r.payload as { bits?: string }).bits}</p>
                     )}
                     {r.type === 'yijing' && (
-                      <p>卦象 {(r.payload as { bits?: string }).bits} · 动爻 {(r.payload as { movingYaos?: number[] }).movingYaos?.join('、') || '无'}</p>
+                      <>
+                        {yijingPlain(r.payload) && <p className="record-verdict">{yijingPlain(r.payload)}</p>}
+                        <p className="record-raw">卦象 {(r.payload as { bits?: string }).bits} · 动爻 {(r.payload as { movingYaos?: number[] }).movingYaos?.join('、') || '无'}</p>
+                      </>
+                    )}
+                    {r.type === 'pro' && (
+                      <>
+                        {(r.payload as { question?: string }).question && <p><b>所问：</b>{(r.payload as { question?: string }).question}</p>}
+                        {(r.payload as { verdict?: string }).verdict && <p className="record-verdict">{(r.payload as { verdict?: string }).verdict}</p>}
+                        {(r.payload as { answer?: string }).answer && <p>{(r.payload as { answer?: string }).answer}</p>}
+                      </>
                     )}
                     {r.type === 'tarot' && (
                       <>

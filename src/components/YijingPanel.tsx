@@ -22,7 +22,7 @@ export const YijingPanel: React.FC<Props> = ({ onSaved, onOpenVip, membershipVer
   const [query, setQuery] = useState('');
   const [question, setQuestion] = useState('');
   const [castSeq, setCastSeq] = useState(0);
-  const castAt = useMemo(() => new Date(), []);
+  const [castAt, setCastAt] = useState(() => new Date());
 
   const coinReading = useMemo(
     () => coin ? createLiuYaoReading(question, coin.bits, coin.movingYaos, castAt) : null,
@@ -35,12 +35,14 @@ export const YijingPanel: React.FC<Props> = ({ onSaved, onOpenVip, membershipVer
 
   const cast = () => {
     const r = castCoinHexagram();
+    const at = new Date();
     setCoin(r);
+    setCastAt(at);
     setCastSeq((s) => s + 1);
     saveRecord({
       type: 'yijing',
       title: `六爻摇卦 · ${r.ben.fullName}${r.movingYaos.length ? `（${r.movingYaos.length}爻动）` : '（静卦）'}`,
-      payload: { bits: r.bits, movingYaos: r.movingYaos, throws: r.throws },
+      payload: { bits: r.bits, movingYaos: r.movingYaos, throws: r.throws, castAt: at.toISOString() },
     });
     onSaved?.();
   };
