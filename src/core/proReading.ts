@@ -1,0 +1,360 @@
+import {
+  buildLiuYaoChart, lineLabel, isKong, isYuePo, relationBetween,
+  wangShuaiOf, relationOf, ZHI_WUXING, WUXING_SHENG, CHONG,
+  type LiuYaoChart, type LiuYaoLine, type WuXing,
+} from './liuyao';
+import { classifyQuestion, type QuestionAnalysis } from './question';
+import { YAO_NAMES } from './yijing';
+import { castMeihua, type MeihuaResult } from './meihua';
+import { drawReading, interpretReading, getSpread, type SpreadId, type TarotReading } from './tarot';
+
+export type ProMethod = 'liuyao' | 'meihua' | 'waite' | 'lenormand';
+
+export interface ProSection {
+  title: string;
+  source: string;
+  content: string;
+}
+
+export interface ProReading {
+  id: string;
+  createdAt: string;
+  method: ProMethod;
+  analysis: QuestionAnalysis;
+  verdict: string;
+  tone: '顺势' | '可调' | '宜守' | '待定';
+  sections: ProSection[];
+  timing: string;
+  actions: string[];
+  caveat: string;
+  chart?: LiuYaoChart;
+  meihua?: MeihuaResult;
+  tarot?: TarotReading;
+}
+
+const ZHI_ORDER = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+const SEASON_OF_WX: Record<WuXing, string> = { 木: '春季或寅卯月', 火: '夏季或巳午月', 土: '辰戌丑未月及季末', 金: '秋季或申酉月', 水: '冬季或亥子月' };
+
+function judgeYaoState(chart: LiuYaoChart, line: LiuYaoLine): string {
+  const wang = wangShuaiOf(line.naZhiWx, chart.yueJianWx);
+  const dayRel = relationOf(chart.riZhiWx, line.naZhiWx);
+  const dayText = dayRel === '生' ? '日辰生扶' : dayRel === '克' ? '日辰克制' : dayRel === '比和' ? '日辰比扶' : '日辰泄气';
+  const flags: string[] = [];
+  if (isKong(chart, line.naZhi)) flags.push('旬空（事未落实）');
+  if (isYuePo(chart, line.naZhi)) flags.push('月破（根气受损）');
+  if (relationBetween(line.naZhi, chart.riZhi) === '相冲') flags.push('日冲（動而不稳）');
+  return `月建${chart.yueJian}（${chart.yueJianWx}）处「${wang}」，${dayText}${flags.length ? '，兼见' + flags.join('、') : ''}`;
+}
+
+/** 动爻化进/化退：同五行按十二支顺行者为进、逆行为退 */
+function advanceType(fromZhi: string, toZhi: string): '化进' | '化退' | '回头生' | '回头克' | '化冲' | '平变' {
+  const a = ZHI_ORDER.indexOf(fromZhi);
+  const b = ZHI_ORDER.indexOf(toZhi);
+  if (a < 0 || b < 0) return '平变';
+  if (CHONG[fromZhi] === toZhi) return '化冲';
+  if (ZHI_WUXING[fromZhi] === ZHI_WUXING[toZhi]) {
+    const forward = (b - a + 12) % 12;
+    if (forward === 1) return '化进';
+    if (forward === 11) return '化退';
+  }
+  const fromWx = ZHI_WUXING[fromZhi];
+  const toWx = ZHI_WUXING[toZhi];
+  if (WUXING_SHENG[toWx] === fromWx) return '回头生';
+  if (WUXING_SHENG[fromWx] === toWx) return '回头克';
+  return '平变';
+}
+
+function pickYongShen(chart: LiuYaoChart, target: string): LiuYaoLine[] {
+  if (target === '世爻') return [chart.lines[chart.shi - 1]];
+  const found = chart.lines.filter((l) => l.liuQin === target);
+  if (found.length <= 1) return found;
+  // 动爻优先，其次旺相，再次近世
+  return [...found].sort((a, b) => {
+    const ma = a.isMoving ? 0 : 1;
+    const mb = b.isMoving ? 0 : 1;
+    if (ma !== mb) return ma - mb;
+    const wa = ['旺', '相', '休', '囚', '死'].indexOf(wangShuaiOf(a.naZhiWx, chart.yueJianWx));
+    const wb = ['旺', '相', '休', '囚', '死'].indexOf(wangShuaiOf(b.naZhiWx, chart.yueJianWx));
+    if (wa !== wb) return wa - wb;
+    return Math.abs(a.index - chart.shi) - Math.abs(b.index - chart.shi);
+  });
+}
+
+/** 把爻辞中的吉凶词转译为结合方向的白话提示，不生硬套古文 */
+function classicHint(ci: string, direction: string): string | null {
+  const rules: Array<[RegExp, string]> = [
+    [/利见大人|利涉大川|利往/, `出现「宜主动推进、借助关键人」之象，对${direction}意味着可把握明确机会`],
+    [/无成有终|含章|从王事/, `提示「不争首功、依序配合」，对${direction}更宜稳扎稳打、留好交付记录`],
+    [/无咎|利贞|贞吉/, `提示「守正可免咎」，对${direction}宜明确标准并坚持既定边界`],
+    [/悔亡|有悔/, `提示「需修正先前做法」，对${direction}应先复盘再推进`],
+    [/吝|厉|有险/, `提示「有小阻滞需谨慎」，对${direction}不宜冒进或口头定案`],
+    [/凶|不利|勿用|有孚不终/, `提示「此时不宜强推」，对${direction}应暂停加码、先消除前置风险`],
+    [/随有获得|有得|利/, `提示「有可获得之象」，对${direction}宜及时跟进落实`],
+  ];
+  for (const [re, text] of rules) if (re.test(ci)) return text;
+  return null;
+}
+
+function verdictText(tone: ProReading['tone'], profile: QuestionAnalysis['profile'], condition: string): string {
+  const prefix = {
+    顺势: profile.strongVerdict,
+    可调: '整体有推进空间，但需先满足条件、分步落实',
+    宜守: profile.weakVerdict,
+    待定: '卦象信息尚不聚焦，宜先厘清问题或待条件明朗',
+  }[tone];
+  return `${prefix}；关键前提：${condition}`;
+}
+
+/** 会员专业解卦：六爻纳甲（主推，按《卜筮正宗》《增删卜易》六步体例） */
+export function createLiuYaoReading(question: string, bits: string, movingYaos: number[], at: Date = new Date()): ProReading {
+  const analysis = classifyQuestion(question);
+  const chart = buildLiuYaoChart(bits, movingYaos, at);
+  const { profile } = analysis;
+  const sections: ProSection[] = [];
+
+  // 第一步：问题与用神
+  const yongs = pickYongShen(chart, profile.yongShen);
+  const yong = yongs[0];
+  const yongDesc = yong
+    ? `${lineLabel(yong.index)}「${yong.liuQin}·${yong.naZhi}${yong.naZhiWx}」${yong.isShi ? '持世' : yong.isYing ? '临应' : ''}${yong.isMoving ? '发动' : '安静'}`
+    : `卦中未见「${profile.yongShen}」明现`;
+  sections.push({
+    title: '一、定问题与取用神',
+    source: '《卜筮正宗》· 一事一问、按类取用',
+    content: `所问归入「${profile.label}」，识别依据：${analysis.matched.length ? analysis.matched.join('、') : '通盘问事'}；时间线索：${analysis.timeHint}。${analysis.suggestion} 按「${profile.yongReason}」，主取【${profile.yongShen}】为用神，辅以${profile.secondary}。本卦${chart.ben.fullName}属${chart.gong}宫（${chart.gongWx}·${chart.gongPosition}），${yongDesc}。`,
+  });
+
+  // 第二步：旺衰与空破
+  let score = 0;
+  let condition = '';
+  if (yong) {
+    const wang = wangShuaiOf(yong.naZhiWx, chart.yueJianWx);
+    if (wang === '旺' || wang === '相') score += 2;
+    else if (wang === '休') score -= 0.5;
+    else score -= 1.5;
+    const dayRel = relationOf(chart.riZhiWx, yong.naZhiWx);
+    if (dayRel === '生' || dayRel === '比和') score += 1;
+    else if (dayRel === '克') score -= 1;
+    const kong = isKong(chart, yong.naZhi);
+    const po = isYuePo(chart, yong.naZhi);
+    if (kong) score -= 1;
+    if (po) score -= 1.5;
+    condition = `${kong ? '待用神出空填实' : po ? '待月破之气修复' : dayRel === '克' ? '外部压制减弱、得生扶承接' : '既定条件不逆转'}`;
+    sections.push({
+      title: '二、用神旺衰与空破',
+      source: '《火珠林》月建日辰 · 《增删卜易》空破辨',
+      content: `起卦于 ${chart.castTime}，月建${chart.yueJian}（${chart.yueJianWx}）、日辰${chart.riGan}${chart.riZhi}（${chart.riZhiWx}），旬空${chart.xunKong.join('') || '无'}、月破${chart.yuePo}。用神${yong.liuQin}${yong.naZhi}：${judgeYaoState(chart, yong)}。${kong ? '「空」表示事尚未实、暂难落地，不可径断为无；' : ''}${po ? '「破」表示根基受损，宜先修补条件；' : ''}${wang === '旺' || wang === '相' ? profile.strongVerdict : profile.weakVerdict}。`,
+    });
+  } else {
+    score -= 1;
+    condition = '用神显现或日月得气后再定';
+    sections.push({
+      title: '二、用神旺衰与空破',
+      source: '《增删卜易》· 用神不现参日月',
+      content: `卦中${profile.yongShen}未明现，传统有查伏神、以日月代看等法，各派取舍不一。此处不勉强附会：以月建${chart.yueJian}、日辰${chart.riGan}${chart.riZhi}与世爻${chart.lines[chart.shi - 1].liuQin}${chart.lines[chart.shi - 1].naZhi}参断，主此事尚未显形或暂未进入关键窗口。`,
+    });
+  }
+
+  // 第三步：动爻与变爻
+  if (chart.movingYaos.length) {
+    const moveLines = chart.lines.filter((l) => l.isMoving);
+    const parts = moveLines.map((l) => {
+      const rel = yong ? relationOf(l.naZhiWx, yong.naZhiWx) : '比和';
+      const relText = l.index === yong?.index ? '用神自动，事情主动生变' : rel === '生' ? '动而生用，为助力' : rel === '克' ? '动而克用，为压力' : '与用神比和，影响中性';
+      if (rel === '克') score -= 0.8;
+      if (rel === '生') score += 0.8;
+      const adv = l.changedZhi ? advanceType(l.naZhi, l.changedZhi) : '平变';
+      if (adv === '化进') score += 0.5;
+      if (adv === '化退' || adv === '回头克' || adv === '化冲') score -= 0.5;
+      if (adv === '回头生') score += 0.4;
+      const advText = l.changedZhi
+        ? `变出${l.changedLiuQin}${l.changedZhi}（${adv}${isKong(chart, l.changedZhi) ? '且变爻空亡' : ''}）`
+        : '';
+      return `${lineLabel(l.index)}${l.liuQin}${l.naZhi}发动 → ${relText}${advText ? '，' + advText : ''}`;
+    });
+    sections.push({
+      title: '三、动爻与变爻',
+      source: '《增删卜易》· 动变生克、进退、回头生克',
+      content: `${parts.join('；')}。本卦${chart.ben.fullName}之${chart.bian.fullName}，动爻是变化的起点、变爻是落点；${chart.movingYaos.length > 1 ? '多爻齐动时以与用神直接相关者为主，其余作旁参。' : '此爻为全卦关键转捩。'} 注意：动不等于凶，动而生用为助，动而克用才是压力；动化回头克反而可能卸掉阻力。`,
+    });
+  } else {
+    sections.push({
+      title: '三、动爻与变爻',
+      source: '《周易》· 静卦以本卦卦辞断',
+      content: '六爻皆静，无动变引出，主当下格局尚未启动，以本卦卦辞与用神月日旺衰为主，宜依现有条件稳步观察，不宜凭空催动。',
+    });
+  }
+
+  // 第四步：世应
+  const shi = chart.lines[chart.shi - 1];
+  const ying = chart.lines[chart.ying - 1];
+  const syRel = relationBetween(shi.naZhi, ying.naZhi);
+  const syTone = syRel === '相合' ? '主客有牵引、易沟通，但合中带冲时须防反覆' : syRel === '同气' ? '双方立场相近、力量相当' : syRel === '相冲' ? '主客相背、立场易冲突，宜先化解分歧' : relationOf(shi.naZhiWx, ying.naZhiWx) === '生' ? '我方生应，主动投入较多，需留意消耗' : relationOf(ying.naZhiWx, shi.naZhiWx) === '生' ? '应生世，外部条件向我靠拢' : relationOf(shi.naZhiWx, ying.naZhiWx) === '克' ? '世克应，我方可推动但较费力' : '应克世，外部压力偏大，宜稳守待机';
+  if (syRel === '相冲') score -= 0.6;
+  if (relationOf(ying.naZhiWx, shi.naZhiWx) === '生') score += 0.6;
+  sections.push({
+    title: '四、世应与主客关系',
+    source: '京房《京氏易传》· 世应诀',
+    content: `世爻${lineLabel(shi.index)}「${shi.liuQin}${shi.naZhi}」代表问卦人，应爻${lineLabel(ying.index)}「${ying.liuQin}${ying.naZhi}」代表对方或外部环境；二者地支${syRel}。${syTone}。世应只说明关系结构，不替代用神定成败。`,
+  });
+
+  // 第五步：卦辞与爻辞（结合问题方向转译）
+  const classicParts: string[] = [
+    `【本卦·${chart.ben.fullName}】卦辞：${chart.ben.guaCi}`,
+    `大象：${chart.ben.daXiang}`,
+  ];
+  if (chart.movingYaos.length) {
+    classicParts.push(`【变卦·${chart.bian.fullName}】卦辞：${chart.bian.guaCi}`);
+    for (const m of chart.movingYaos) {
+      const ci = chart.ben.yaoCi[m - 1] || '';
+      const hint = classicHint(ci, profile.label);
+      classicParts.push(`${lineLabel(m)}爻辞：${ci}${chart.ben.xiaoXiang[m - 1] ? `（《象》曰：${chart.ben.xiaoXiang[m - 1]}）` : ''}${hint ? `\n→ 落在「${profile.label}」上：${hint}。` : ''}`);
+    }
+  } else {
+    classicParts.push('静卦无动爻，以本卦卦辞与大象为纲。');
+  }
+  sections.push({
+    title: '五、卦辞与动爻爻辞',
+    source: '《周易》经传 · 象数义理互参',
+    content: classicParts.join('\n'),
+  });
+
+  // 第六步：应期（只给区间，不给死日子）
+  let timing = '静卦且用神清静，宜以一个月内为观察节点';
+  if (yong) {
+    const kong = isKong(chart, yong.naZhi);
+    const he = Object.entries({ 子: '丑', 寅: '亥', 卯: '戌', 辰: '酉', 巳: '申', 午: '未' });
+    const pair = he.find(([a, b]) => a === yong.naZhi || b === yong.naZhi);
+    const clues: string[] = [];
+    if (kong) clues.push(`用神${yong.naZhi}旬空，出空/填实之期（${yong.naZhi}值日或${SEASON_OF_WX[yong.naZhiWx]}）`);
+    if (pair) clues.push(`逢合引动（${pair[0]}${pair[1]}相关日月）`);
+    if (chart.movingYaos.length) {
+      const firstMover = chart.lines[chart.movingYaos[0] - 1];
+      clues.push(`动爻${firstMover.naZhi}值日或值月`);
+    }
+    if (!clues.length) clues.push(`用神${yong.naZhiWx}当令之期（${SEASON_OF_WX[yong.naZhiWx]}）`);
+    timing = `参考窗口：${clues.join('；')}。${analysis.timeHint !== '未限定具体时限' ? `结合所问「${analysis.timeHint}」核对。` : ''}应期只提示「更可能被引发的时段」，不作具体日期承诺。`;
+  } else {
+    timing = '用神未明现，宜待事态显形或把问题收窄为单一可验证事件后再定应期；不作日期承诺。';
+  }
+  sections.push({
+    title: '六、应期线索',
+    source: '《卜筮正宗》· 出空、逢合、逢冲、动爻值日（区间参考）',
+    content: timing,
+  });
+
+  // 专业边界 + 行动清单
+  const tone: ProReading['tone'] = !yong ? '待定' : score >= 2 ? '顺势' : score >= 0 ? '可调' : '宜守';
+  const actions = [
+    ...profile.actions,
+    ...(yong && isKong(chart, yong.naZhi) ? ['当前用神空亡，先补齐手续、资料或对方确认，待「实」再定'] : []),
+    ...(syRel === '相冲' ? ['世应相冲，先做一次立场对齐，避免在信息不对称下推进'] : []),
+  ];
+  const caveat = `※ 装卦（八宫、世应、纳支、六亲、六神、月日）为可复核的规则推算；取用神与断吉凶属传统解释体系，不同流派或有分歧。以上为传统文化研习与自我反思参考，不构成医疗、法律、投资或现实决策建议。${profile.pitfalls.length ? ' 常见读偏：' + profile.pitfalls.join('；') + '。' : ''}`;
+
+  return {
+    id: `pro_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+    method: 'liuyao',
+    analysis,
+    verdict: verdictText(tone, profile, condition),
+    tone,
+    sections,
+    timing,
+    actions,
+    caveat,
+    chart,
+  };
+}
+
+/** 会员专业解卦：梅花易数（体用诀 + 本互变 + 卦爻辞） */
+export function createMeihuaReading(question: string, result?: MeihuaResult): ProReading {
+  const analysis = classifyQuestion(question);
+  const { profile } = analysis;
+  const m = result || castMeihua({ mode: 'random' });
+  const sections: ProSection[] = [
+    {
+      title: '一、问题与体用定位',
+      source: '《梅花易数》· 占断总诀',
+      content: `所问归入「${profile.label}」，识别依据：${analysis.matched.join('、') || '通盘问事'}；时间线索：${analysis.timeHint}。${analysis.suggestion} 按「动爻所在之卦为用、静卦为体」，体卦${m.ti.name}（${m.ti.wuxing}）代表自身，用卦${m.yong.name}（${m.yong.wuxing}）代表所问之事。`,
+    },
+    {
+      title: '二、体用生克与吉凶量级',
+      source: '《梅花易数》· 体用诀（体一用百）',
+      content: `体用关系为「${m.relation.label}」（${m.relation.fortune}）：${m.relation.desc} 生体多者愈吉、克体多者愈凶；${m.relation.fortune === '吉' ? profile.strongVerdict : profile.weakVerdict}。`,
+    },
+    {
+      title: '三、本卦、互卦与变卦',
+      source: '《梅花易数》· 本卦现状、互卦过程、变卦结局',
+      content: `本卦「${m.ben.fullName}」：${m.ben.guaCi}\n互卦「${m.hu.fullName}」示中途过程：${m.hu.guaCi}\n变卦「${m.bian.fullName}」示最终走向：${m.bian.guaCi}\n动爻在第${m.movingYao}爻（${YAO_NAMES[m.movingYao - 1]}爻）：${m.ben.yaoCi[m.movingYao - 1] || ''}。先看卦辞爻辞，再论体用生克，不可执于一端。`,
+    },
+    {
+      title: '四、错卦与综卦旁参',
+      source: '《周易》· 错综相参',
+      content: `错卦「${m.cuo.fullName}」反观对立面，综卦「${m.zong.fullName}」换位审视；${profile.pitfalls[0] ? '需防：' + profile.pitfalls[0] + '。' : ''}`,
+    },
+  ];
+  const tone: ProReading['tone'] = m.relation.fortune === '吉' ? '顺势' : m.relation.fortune === '平' ? '可调' : '宜守';
+  const timing = `应期参考：取生扶体卦之卦气，如${SEASON_OF_WX[m.ti.wuxing]}或体卦${m.ti.wuxing}当令之日月；${analysis.timeHint !== '未限定具体时限' ? `与所问「${analysis.timeHint}」对照。` : ''}仅作时段提示，不作具体日期承诺。`;
+  return {
+    id: `pro_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+    method: 'meihua',
+    analysis,
+    verdict: verdictText(tone, profile, `体用「${m.relation.label}」之条件能够维持`),
+    tone,
+    sections,
+    timing,
+    actions: profile.actions,
+    caveat: '※ 梅花易数以象数体用为主，须结合事理常情变通，忌胶柱鼓瑟；外应仅作辅助。以上为传统文化研习与娱乐参考，不构成现实决策建议。',
+    meihua: m,
+  };
+}
+
+/** 会员专业解卦：韦特塔罗 / 雷诺曼（问题导向牌阵解读） */
+export function createTarotReading(question: string, deck: 'waite' | 'lenormand', spreadId: SpreadId, allowReversed = true): ProReading {
+  const analysis = classifyQuestion(question);
+  const { profile } = analysis;
+  const spread = getSpread(deck, spreadId);
+  const base = drawReading(deck, spread, question, allowReversed);
+  const t = interpretReading(base);
+  const sections: ProSection[] = [
+    {
+      title: '一、问题聚焦与牌阵',
+      source: deck === 'waite' ? '韦特体系 · 问题导向牌阵读法' : '雷诺曼 36 张 · 中心牌与相邻连读',
+      content: `所问归入「${profile.label}」，识别依据：${analysis.matched.join('、') || '通盘问事'}；时间线索：${analysis.timeHint}。${analysis.suggestion} 选用「${spread.name}」（${spread.count} 张）：${spread.desc} ${deck === 'waite' ? profile.tarotFocus : profile.lenormandFocus}。`,
+    },
+    ...t.deepLines.map((line, i) => ({
+      title: i === t.deepLines.length - 1 ? '综合与行动脉络' : `第 ${i + 1} 层解读`,
+      source: deck === 'waite' ? '《塔罗图解》牌义 + 位置与正逆位' : '雷诺曼象征体系 + 相邻牌组合',
+      content: line,
+    })),
+  ];
+  const shadow = deck === 'lenormand' ? t.deepLines.join('').includes('阴影牌偏多') : t.deepLines.join('').includes('逆位') && t.basicLines.length > 3;
+  const tone: ProReading['tone'] = shadow ? '可调' : '顺势';
+  return {
+    id: `pro_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: t.createdAt,
+    method: deck,
+    analysis,
+    verdict: verdictText(tone, profile, '牌面所示条件不被人为打断，并以具体行动验证'),
+    tone,
+    sections,
+    timing: `时间线索：${analysis.timeHint}。西方象征卡牌不提供精确应期，请结合「${profile.label}」的现实流程节点观察。`,
+    actions: profile.actions,
+    caveat: '※ 塔罗与雷诺曼为西方传统象征卡牌，解读属象征性文本推演，仅供文化研习与自我反思，不构成现实决策建议。',
+    tarot: t,
+  };
+}
+
+export const PRO_METHODS: { id: ProMethod; name: string; desc: string; icon: string }[] = [
+  { id: 'liuyao', name: '六爻纳甲', desc: '用神·月日旺衰·动变·世应·应期', icon: '䷀' },
+  { id: 'meihua', name: '梅花易数', desc: '体用生克·本互变·卦爻辞', icon: '䷽' },
+  { id: 'waite', name: '韦特塔罗', desc: '问题导向牌阵·正逆位·元素平衡', icon: '🃏' },
+  { id: 'lenormand', name: '雷诺曼', desc: '中心牌·相邻连读·行竖脉络', icon: '❀' },
+];
+
+export const PRO_SPREADS: Record<'waite' | 'lenormand', SpreadId[]> = {
+  waite: ['three', 'five', 'celtic'],
+  lenormand: ['three', 'five', 'grid'],
+};

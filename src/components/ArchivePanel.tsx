@@ -3,7 +3,7 @@ import { loadRecords, loadProfiles, deleteRecord, deleteProfile, clearRecords, t
 import type { BaziInput } from '../core/bazi';
 
 const TYPE_LABEL: Record<DivinationRecord['type'], string> = {
-  bazi: '八字', xiaoliuren: '小六壬', meihua: '梅花易数', yijing: '六爻卦', tarot: '塔罗',
+  bazi: '八字', xiaoliuren: '小六壬', meihua: '梅花易数', yijing: '六爻卦', tarot: '塔罗', pro: '专业解卦',
 };
 
 interface Props {
@@ -64,7 +64,7 @@ export const ArchivePanel: React.FC<Props> = ({ onRecordsChange, onLoadBazi }) =
       <div className="card">
         <div className="sub-title">占卜记录（{records.length}）</div>
         <div className="matter-grid">
-          {(['all', 'bazi', 'xiaoliuren', 'meihua', 'yijing', 'tarot'] as const).map((k) => (
+          {(['all', 'bazi', 'xiaoliuren', 'meihua', 'yijing', 'tarot', 'pro'] as const).map((k) => (
             <button key={k} className={`chip-btn ${filter === k ? 'active' : ''}`} onClick={() => setFilter(k)}>
               {k === 'all' ? '全部' : TYPE_LABEL[k]}
             </button>

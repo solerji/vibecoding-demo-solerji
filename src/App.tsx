@@ -4,11 +4,12 @@ import { YijingPanel } from './components/YijingPanel';
 import { XiaoliurenPanel } from './components/XiaoliurenPanel';
 import { MeihuaPanel } from './components/MeihuaPanel';
 import { TarotPanel } from './components/TarotPanel';
+import { MemberReadingPanel } from './components/MemberReadingPanel';
 import { VipPanel } from './components/VipPanel';
 import { ArchivePanel } from './components/ArchivePanel';
 import type { BaziInput } from './core/bazi';
 
-type Tab = 'bazi' | 'yijing' | 'xiaoliuren' | 'meihua' | 'tarot' | 'archive' | 'vip';
+type Tab = 'bazi' | 'yijing' | 'xiaoliuren' | 'meihua' | 'tarot' | 'pro' | 'archive' | 'vip';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'bazi', label: '八字排盘', icon: '☯' },
@@ -16,6 +17,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'xiaoliuren', label: '小六壬', icon: '✦' },
   { id: 'meihua', label: '梅花易数', icon: '䷽' },
   { id: 'tarot', label: '塔罗占卜', icon: '🃏' },
+  { id: 'pro', label: '专业解卦', icon: '✧' },
   { id: 'archive', label: '命笺档案', icon: '卷' },
   { id: 'vip', label: '会员解牌', icon: '♛' },
 ];
@@ -63,6 +65,7 @@ export default function App() {
         {tab === 'xiaoliuren' && <XiaoliurenPanel />}
         {tab === 'meihua' && <MeihuaPanel />}
         {tab === 'tarot' && <TarotPanel onOpenVip={() => setTab('vip')} membershipVersion={membershipVersion} />}
+        {tab === 'pro' && <MemberReadingPanel onOpenVip={() => setTab('vip')} membershipVersion={membershipVersion} />}
         {tab === 'archive' && <ArchivePanel onLoadBazi={loadBazi} />}
         {tab === 'vip' && <VipPanel onMembershipChange={refreshMembership} />}
       </main>

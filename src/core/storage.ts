@@ -1,6 +1,6 @@
 export interface DivinationRecord {
   id: string;
-  type: 'bazi' | 'xiaoliuren' | 'meihua' | 'yijing' | 'tarot';
+  type: 'bazi' | 'xiaoliuren' | 'meihua' | 'yijing' | 'tarot' | 'pro';
   title: string;
   createdAt: string;
   payload: unknown;
