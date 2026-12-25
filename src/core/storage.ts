@@ -1,6 +1,6 @@
 export interface DivinationRecord {
   id: string;
-  type: 'bazi' | 'xiaoliuren' | 'meihua' | 'yijing';
+  type: 'bazi' | 'xiaoliuren' | 'meihua' | 'yijing' | 'tarot';
   title: string;
   createdAt: string;
   payload: unknown;
@@ -11,7 +11,7 @@ export interface BaziProfile {
   name: string;
   input: {
     year: number; month: number; day: number; hour: number; minute?: number;
-    gender: 'male' | 'female'; calendar: 'solar' | 'lunar';
+    gender: 'male' | 'female'; calendar?: 'solar' | 'lunar'; leapMonth?: boolean;
   };
   createdAt: string;
 }

@@ -1,44 +1,50 @@
 import React, { useState } from 'react';
-import { Solar } from 'lunar-javascript';
-import { castXiaoLiuRen, LIUREN_GODS, LIUREN_MATTERS, ZHI_HOUR_NUM, type XiaoLiuRenResult } from '../core/xiaoliuren';
+import {
+  castXiaoLiuRen, LIUREN_GODS, LIUREN_MATTERS,
+  type XiaoLiuRenResult,
+} from '../core/xiaoliuren';
+import {
+  currentLunarDateTimeText, parseDateTime, toLunarInfo,
+  type DateTimeCheck,
+} from '../core/datetime';
+import { DateTimeInput } from './DateTimeInput';
 import { saveRecord } from '../core/storage';
-
-const ZHI_LIST = Object.keys(ZHI_HOUR_NUM);
-
-function currentLunar() {
-  const l = Solar.fromDate(new Date()).getLunar();
-  return {
-    lunarMonth: Math.abs(l.getMonth()),
-    lunarDay: l.getDay(),
-    timeZhi: l.getTimeZhi(),
-  };
-}
 
 export const XiaoliurenPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
   const [mode, setMode] = useState<'time' | 'random'>('time');
-  const [lunarMonth, setLunarMonth] = useState(currentLunar().lunarMonth);
-  const [lunarDay, setLunarDay] = useState(currentLunar().lunarDay);
-  const [timeZhi, setTimeZhi] = useState(currentLunar().timeZhi);
+  const [dtText, setDtText] = useState(() => currentLunarDateTimeText());
+  const [dtCheck, setDtCheck] = useState<DateTimeCheck>(() =>
+    parseDateTime(currentLunarDateTimeText(), { calendar: 'lunar' }));
   const [matter, setMatter] = useState('求财');
   const [result, setResult] = useState<XiaoLiuRenResult | null>(null);
 
+  const handleDateTime = (text: string, check: DateTimeCheck) => {
+    setDtText(text);
+    setDtCheck(check);
+  };
+
   const cast = () => {
-    const r = castXiaoLiuRen({ mode, lunarMonth, lunarDay, timeZhi, matter });
+    if (mode === 'time' && !dtCheck.ok) return;
+    const info = mode === 'time' && dtCheck.ok ? toLunarInfo(dtCheck.value) : null;
+    const r = castXiaoLiuRen({
+      mode,
+      lunarMonth: info?.lunarMonth,
+      lunarDay: info?.lunarDay,
+      timeZhi: info?.timeZhi,
+      matter,
+    });
     setResult(r);
     saveRecord({
       type: 'xiaoliuren',
-      title: `小六壬 · ${mode === 'random' ? '随机起卦' : `农历${lunarMonth}月${lunarDay}日${timeZhi}时`} · ${r.result.name}`,
+      title: `小六壬 · ${mode === 'random' ? '随机起卦' : `农历${info?.lunarText}`} · ${r.result.name}`,
       payload: r,
     });
     onSaved?.();
   };
 
   const fillNow = () => {
-    const cur = currentLunar();
-    setLunarMonth(cur.lunarMonth);
-    setLunarDay(cur.lunarDay);
-    setTimeZhi(cur.timeZhi);
-    setMode('time');
+    const text = currentLunarDateTimeText();
+    handleDateTime(text, parseDateTime(text, { calendar: 'lunar' }));
   };
 
   return (
@@ -58,19 +64,16 @@ export const XiaoliurenPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved })
 
         {mode === 'time' ? (
           <>
-            <div className="form-grid three">
-              <label className="field"><span>农历月</span>
-                <input type="number" min={1} max={12} value={lunarMonth} onChange={(e) => setLunarMonth(Number(e.target.value))} />
-              </label>
-              <label className="field"><span>农历日</span>
-                <input type="number" min={1} max={30} value={lunarDay} onChange={(e) => setLunarDay(Number(e.target.value))} />
-              </label>
-              <label className="field"><span>时辰</span>
-                <select value={timeZhi} onChange={(e) => setTimeZhi(e.target.value)}>
-                  {ZHI_LIST.map((z) => <option key={z} value={z}>{z}时</option>)}
-                </select>
-              </label>
-            </div>
+            <DateTimeInput
+              label="起卦农历日期时间"
+              value={dtText}
+              onChange={handleDateTime}
+              calendar="lunar"
+              hint="格式 YYYY-MM-DD HH:mm（24 小时制），例：2026-12-25 10:30；系统按农历年月日与时辰起卦"
+            />
+            {dtCheck.ok && (
+              <div className="detail-line">对应农历：<b>{toLunarInfo(dtCheck.value).lunarText}</b></div>
+            )}
             <button className="btn tiny ghost" onClick={fillNow}>填入当前农历时辰</button>
           </>
         ) : (
@@ -85,7 +88,7 @@ export const XiaoliurenPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved })
             ))}
           </div>
         </div>
-        <button className="btn primary big" onClick={cast}>起 卦 断 六 神</button>
+        <button className="btn primary big" onClick={cast} disabled={mode === 'time' && !dtCheck.ok}>起 卦 断 六 神</button>
       </div>
 
       <div className="card">

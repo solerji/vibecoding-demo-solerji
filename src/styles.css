@@ -350,6 +350,84 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgb
 .record-body { padding: 0 12px 10px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--line); }
 .record-body p { margin: 8px 0; }
 
+.record-type.t-tarot { background: #f2e8fa; color: #704697; }
+
+/* 日期时间严格输入 */
+.format-hint { font-style: normal; font-weight: 400; font-size: 10px; color: var(--gold); background: var(--gold-light); padding: 1px 6px; border-radius: 4px; margin-left: 4px; }
+.datetime-row { display: flex; gap: 6px; align-items: stretch; }
+.datetime-input { flex: 1; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+.datetime-input.invalid { border-color: var(--cinnabar); background: #fff6f4; box-shadow: 0 0 0 2px rgba(177, 57, 43, .12); }
+.datetime-input.valid { border-color: #8fb99e; }
+.field-error { color: var(--cinnabar); font-size: 11.5px; margin: 4px 0 0; }
+.field-help { color: var(--muted); font-size: 11.5px; margin: 4px 0 0; }
+.leap-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: 4px 0 6px; cursor: pointer; }
+.leap-check input { accent-color: var(--cinnabar); }
+
+/* 塔罗 */
+.tarot-spread { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.tarot-spread.grid-five { grid-template-columns: repeat(3, 1fr); }
+.tarot-spread.grid-nine { grid-template-columns: repeat(3, 1fr); }
+.tarot-card {
+  border: 1px solid #d9c6a6; border-radius: 8px;
+  background: linear-gradient(160deg, #2f2838 0%, #4a3548 100%);
+  color: #f6ecd9; padding: 9px 6px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  box-shadow: 0 4px 12px rgba(42, 26, 48, .16);
+  min-height: 132px;
+}
+.tarot-card.reversed { background: linear-gradient(160deg, #443036 0%, #6b4349 100%); }
+.tarot-card-head small { font-size: 10px; color: #d8c39d; letter-spacing: .5px; }
+.tarot-card-symbol { font-size: 30px; line-height: 1.25; margin: 4px 0; }
+.tarot-card-name { font-size: 14px; font-weight: 600; letter-spacing: 1px; }
+.tarot-card-en { font-size: 9px; color: #c8b49a; }
+.tarot-orient { font-size: 10px; padding: 1px 7px; border-radius: 10px; background: rgba(246, 236, 217, .18); color: #f6ecd9; }
+.tarot-orient.rev { background: #b1392b; color: #fff; }
+.tarot-card-kw { font-size: 10px; color: #e5d2b2; margin-top: 2px; }
+.deep-block {
+  border: 1px solid var(--line); border-left: 3px solid var(--gold);
+  background: #fdfaf3; border-radius: 0 6px 6px 0;
+  padding: 9px 12px; margin: 8px 0; font-size: 12.5px;
+}
+.deep-block p { margin: 3px 0; color: #4a4238; }
+.vip-lock {
+  text-align: center; border: 1px dashed var(--gold); border-radius: 8px;
+  background: linear-gradient(180deg, #fbf4e6, #f7edd8); padding: 16px 14px;
+}
+.vip-lock-badge { display: inline-block; background: #3a3027; color: #e9c98d; font-size: 12px; letter-spacing: 2px; padding: 3px 14px; border-radius: 20px; margin-bottom: 8px; }
+.vip-lock p { margin: 6px 0; font-size: 13px; }
+.vip-mini-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted); margin-top: 10px; padding: 7px 10px; background: #f7f0e3; border-radius: 6px; flex-wrap: wrap; }
+.library-box { margin-top: 12px; }
+.library-list { display: flex; flex-direction: column; gap: 7px; max-height: 420px; overflow-y: auto; }
+.library-item { border: 1px solid var(--line); border-radius: 6px; background: #fdfaf3; padding: 8px 10px; }
+.library-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.library-item small { color: var(--muted); font-size: 11px; }
+.library-item p { margin: 4px 0 0; font-size: 12px; color: #4a4238; }
+
+/* 会员中心 */
+.vip-hero {
+  background: linear-gradient(135deg, #2d2520 0%, #46382b 100%);
+  color: #f6f1e7; border-color: #6d573c;
+}
+.vip-hero::before { border-color: rgba(233, 201, 141, .25); }
+.vip-hero-top { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+.vip-crown { font-size: 28px; color: #e9c98d; }
+.vip-hero h2 { margin: 0; font-size: 19px; letter-spacing: 2px; }
+.vip-hero p { margin: 0; font-size: 11.5px; color: #c9b99c; }
+.vip-status { margin-left: auto; font-size: 11px; padding: 3px 10px; border-radius: 20px; background: rgba(255,255,255,.12); color: #e5d7c0; white-space: nowrap; }
+.vip-status.on { background: #e9c98d; color: #3a3027; font-weight: 600; }
+.vip-hero .summary-box { background: rgba(255,255,255,.08); border-left-color: #e9c98d; color: #f6f1e7; margin-bottom: 10px; }
+.vip-benefits { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.vip-benefits > div { border: 1px solid var(--line); background: #fdfaf3; border-radius: 7px; padding: 9px 10px; font-size: 12.5px; }
+.vip-benefits b { color: var(--cinnabar); }
+.vip-benefits small { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; }
+.plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.plan-item { border: 1px solid var(--line); background: #fdfaf3; border-radius: 8px; padding: 11px 10px; position: relative; display: flex; flex-direction: column; gap: 3px; }
+.plan-item.featured { border-color: var(--gold); background: #fbf3e3; }
+.plan-item b { font-size: 14px; }
+.plan-price { font-size: 18px; color: var(--cinnabar); font-weight: 700; }
+.plan-item small { font-size: 11px; color: var(--muted); }
+.plan-tag { position: absolute; top: -8px; right: 8px; font-size: 10px; background: var(--cinnabar); color: #fff; padding: 1px 7px; border-radius: 10px; }
+
 .app-footer { text-align: center; font-size: 11px; color: #9a8f80; padding: 10px 0 24px; }
 
 @media (max-width: 520px) {
@@ -360,4 +438,6 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgb
   .hex-grid { grid-template-columns: repeat(6, 1fr); }
   .liuren-track { grid-template-columns: repeat(3, 1fr); }
   .header-date { display: none; }
+  .tarot-spread, .tarot-spread.grid-five, .tarot-spread.grid-nine { grid-template-columns: repeat(2, 1fr); }
+  .vip-benefits, .plan-grid { grid-template-columns: 1fr; }
 }

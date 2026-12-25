@@ -3,12 +3,17 @@ import { loadRecords, loadProfiles, deleteRecord, deleteProfile, clearRecords, t
 import type { BaziInput } from '../core/bazi';
 
 const TYPE_LABEL: Record<DivinationRecord['type'], string> = {
-  bazi: '八字', xiaoliuren: '小六壬', meihua: '梅花易数', yijing: '六爻卦',
+  bazi: '八字', xiaoliuren: '小六壬', meihua: '梅花易数', yijing: '六爻卦', tarot: '塔罗',
 };
 
 interface Props {
   onRecordsChange?: () => void;
   onLoadBazi?: (input: BaziInput) => void;
+}
+
+function formatProfileDate(p: BaziProfile['input']): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${p.calendar === 'lunar' ? '农历' : '公历'} ${p.year}-${pad(p.month)}-${pad(p.day)} ${pad(p.hour)}:${pad(p.minute ?? 0)} · ${p.gender === 'male' ? '乾造' : '坤造'}`;
 }
 
 export const ArchivePanel: React.FC<Props> = ({ onRecordsChange, onLoadBazi }) => {
@@ -29,7 +34,7 @@ export const ArchivePanel: React.FC<Props> = ({ onRecordsChange, onLoadBazi }) =
     <div className="panel">
       <div className="card">
         <div className="card-title">
-          <span className="title-mark">伍</span>
+          <span className="title-mark">陆</span>
           <h2>命笺档案</h2>
           <span className="tag">本地留存</span>
         </div>
@@ -44,7 +49,7 @@ export const ArchivePanel: React.FC<Props> = ({ onRecordsChange, onLoadBazi }) =
               <div className="profile-item" key={p.id}>
                 <div>
                   <b>{p.name}</b>
-                  <small>{p.input.calendar === 'lunar' ? '农历' : '公历'} {p.input.year}-{p.input.month}-{p.input.day} {p.input.hour}时 · {p.input.gender === 'male' ? '乾造' : '坤造'}</small>
+                  <small>{formatProfileDate(p.input)}</small>
                 </div>
                 <div className="btn-row">
                   <button className="btn tiny ghost" onClick={() => onLoadBazi?.(p.input)}>载入排盘</button>
@@ -59,7 +64,7 @@ export const ArchivePanel: React.FC<Props> = ({ onRecordsChange, onLoadBazi }) =
       <div className="card">
         <div className="sub-title">占卜记录（{records.length}）</div>
         <div className="matter-grid">
-          {(['all', 'bazi', 'xiaoliuren', 'meihua', 'yijing'] as const).map((k) => (
+          {(['all', 'bazi', 'xiaoliuren', 'meihua', 'yijing', 'tarot'] as const).map((k) => (
             <button key={k} className={`chip-btn ${filter === k ? 'active' : ''}`} onClick={() => setFilter(k)}>
               {k === 'all' ? '全部' : TYPE_LABEL[k]}
             </button>
@@ -87,6 +92,12 @@ export const ArchivePanel: React.FC<Props> = ({ onRecordsChange, onLoadBazi }) =
                     )}
                     {r.type === 'yijing' && (
                       <p>卦象 {(r.payload as { bits?: string }).bits} · 动爻 {(r.payload as { movingYaos?: number[] }).movingYaos?.join('、') || '无'}</p>
+                    )}
+                    {r.type === 'tarot' && (
+                      <>
+                        {(r.payload as { question?: string }).question && <p><b>所问：</b>{(r.payload as { question?: string }).question}</p>}
+                        {((r.payload as { basicLines?: string[] }).basicLines || []).map((line, i) => <p key={i}>{line}</p>)}
+                      </>
                     )}
                     <button className="btn tiny danger" onClick={() => { deleteRecord(r.id); refresh(); }}>删除此条</button>
                   </div>

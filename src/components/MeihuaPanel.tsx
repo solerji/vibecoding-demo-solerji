@@ -1,33 +1,39 @@
 import React, { useState } from 'react';
-import { Solar } from 'lunar-javascript';
 import { castMeihua, type MeihuaMode, type MeihuaResult } from '../core/meihua';
 import { YAO_NAMES } from '../core/yijing';
 import { HexagramView } from './HexagramView';
+import {
+  currentLunarDateTimeText, parseDateTime, toLunarInfo,
+  type DateTimeCheck,
+} from '../core/datetime';
+import { DateTimeInput } from './DateTimeInput';
 import { saveRecord } from '../core/storage';
-
-function currentInfo() {
-  const l = Solar.fromDate(new Date()).getLunar();
-  return {
-    yearZhi: l.getYearZhi(),
-    lunarMonth: Math.abs(l.getMonth()),
-    lunarDay: l.getDay(),
-    timeZhi: l.getTimeZhi(),
-  };
-}
 
 export const MeihuaPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
   const [mode, setMode] = useState<MeihuaMode>('random');
   const [nums, setNums] = useState('');
+  const [dtText, setDtText] = useState(() => currentLunarDateTimeText());
+  const [dtCheck, setDtCheck] = useState<DateTimeCheck>(() =>
+    parseDateTime(currentLunarDateTimeText(), { calendar: 'lunar' }));
   const [result, setResult] = useState<MeihuaResult | null>(null);
   const [shaking, setShaking] = useState(false);
 
+  const handleDateTime = (text: string, check: DateTimeCheck) => {
+    setDtText(text);
+    setDtCheck(check);
+  };
+
   const cast = () => {
-    const cur = currentInfo();
+    if (mode === 'time' && !dtCheck.ok) return;
+    const info = dtCheck.ok ? toLunarInfo(dtCheck.value) : null;
     try {
       const r = castMeihua({
         mode,
         numbers: nums.split(/[\s,，、]+/).map(Number).filter((n) => !Number.isNaN(n)),
-        ...cur,
+        yearZhi: info?.yearZhi,
+        lunarMonth: info?.lunarMonth,
+        lunarDay: info?.lunarDay,
+        timeZhi: info?.timeZhi,
       });
       setResult(r);
       saveRecord({
@@ -84,8 +90,18 @@ export const MeihuaPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => 
           </div>
         ) : (
           <div className="field">
-            <p className="hint">按当前农历年月日时起卦：上卦＝(年支序+月+日)÷8余数，下卦再加时支序，动爻除以 6 取余。</p>
-            <button className="btn primary big" onClick={cast}>以 此 时 起 卦</button>
+            <p className="hint">按所选农历年月日时起卦：上卦＝(年支序+月+日)÷8余数，下卦再加时支序，动爻除以 6 取余。</p>
+            <DateTimeInput
+              label="起卦农历日期时间"
+              value={dtText}
+              onChange={handleDateTime}
+              calendar="lunar"
+              hint="格式 YYYY-MM-DD HH:mm（24 小时制），例：2026-12-25 10:30"
+            />
+            {dtCheck.ok && (
+              <div className="detail-line">对应农历：<b>{toLunarInfo(dtCheck.value).lunarText}</b></div>
+            )}
+            <button className="btn primary big" onClick={cast} disabled={!dtCheck.ok}>以 此 时 起 卦</button>
           </div>
         )}
       </div>

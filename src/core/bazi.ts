@@ -1,4 +1,5 @@
 import { Solar, Lunar } from 'lunar-javascript';
+import { formatDateTime, parseDateTime } from './datetime';
 import {
   TIAN_GAN, DI_ZHI, GAN_WUXING, GAN_YINYANG, ZHI_WUXING, ZHI_CANGGAN,
   CANGGAN_WEIGHT, NAYIN, SHENG, KE, getShiShen, getChangSheng, getShenSha,
@@ -13,6 +14,7 @@ export interface BaziInput {
   minute?: number;
   gender: 'male' | 'female';
   calendar?: 'solar' | 'lunar';
+  leapMonth?: boolean;
 }
 
 export interface Pillar {
@@ -96,10 +98,16 @@ function buildPillar(label: string, ganZhi: string, dayGan: string, naYin: strin
 }
 
 export function calculateBazi(input: BaziInput): BaziResult {
-  const minute = input.minute ?? 0;
-  const solar = input.calendar === 'lunar'
-    ? Lunar.fromYmdHms(input.year, input.month, input.day, input.hour, minute, 0).getSolar()
-    : Solar.fromYmdHms(input.year, input.month, input.day, input.hour, minute, 0);
+  const calendar = input.calendar || 'solar';
+  const checked = parseDateTime(formatDateTime({
+    year: input.year, month: input.month, day: input.day,
+    hour: input.hour, minute: input.minute ?? 0,
+  }), { calendar, leapMonth: calendar === 'lunar' ? !!input.leapMonth : undefined });
+  if (!checked.ok) throw new Error(checked.error);
+  const { year, month, day, hour, minute, leapMonth } = checked.value;
+  const solar = calendar === 'lunar'
+    ? Lunar.fromYmdHms(year, leapMonth ? -month : month, day, hour, minute, 0).getSolar()
+    : Solar.fromYmdHms(year, month, day, hour, minute, 0);
   const lunar = solar.getLunar();
   const ec = lunar.getEightChar();
 

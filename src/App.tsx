@@ -3,29 +3,36 @@ import { BaziPanel } from './components/BaziPanel';
 import { YijingPanel } from './components/YijingPanel';
 import { XiaoliurenPanel } from './components/XiaoliurenPanel';
 import { MeihuaPanel } from './components/MeihuaPanel';
+import { TarotPanel } from './components/TarotPanel';
+import { VipPanel } from './components/VipPanel';
 import { ArchivePanel } from './components/ArchivePanel';
 import type { BaziInput } from './core/bazi';
 
-type Tab = 'bazi' | 'yijing' | 'xiaoliuren' | 'meihua' | 'archive';
+type Tab = 'bazi' | 'yijing' | 'xiaoliuren' | 'meihua' | 'tarot' | 'archive' | 'vip';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'bazi', label: '八字排盘', icon: '☯' },
   { id: 'yijing', label: '六十四卦', icon: '䷀' },
   { id: 'xiaoliuren', label: '小六壬', icon: '✦' },
   { id: 'meihua', label: '梅花易数', icon: '䷽' },
+  { id: 'tarot', label: '塔罗占卜', icon: '🃏' },
   { id: 'archive', label: '命笺档案', icon: '卷' },
+  { id: 'vip', label: '会员解牌', icon: '♛' },
 ];
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('bazi');
   const [baziInput, setBaziInput] = useState<BaziInput | undefined>(undefined);
   const [baziKey, setBaziKey] = useState(0);
+  const [membershipVersion, setMembershipVersion] = useState(0);
 
   const loadBazi = (input: BaziInput) => {
     setBaziInput(input);
     setBaziKey((k) => k + 1);
     setTab('bazi');
   };
+
+  const refreshMembership = () => setMembershipVersion((v) => v + 1);
 
   return (
     <div className="app-shell">
@@ -55,7 +62,9 @@ export default function App() {
         {tab === 'yijing' && <YijingPanel />}
         {tab === 'xiaoliuren' && <XiaoliurenPanel />}
         {tab === 'meihua' && <MeihuaPanel />}
+        {tab === 'tarot' && <TarotPanel onOpenVip={() => setTab('vip')} membershipVersion={membershipVersion} />}
         {tab === 'archive' && <ArchivePanel onLoadBazi={loadBazi} />}
+        {tab === 'vip' && <VipPanel onMembershipChange={refreshMembership} />}
       </main>
 
       <footer className="app-footer">周易八字命理 · 传统文化研习工具 · 仅供娱乐参考</footer>

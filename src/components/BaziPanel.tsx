@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
 import { calculateBazi, SHICHEN_OPTIONS, type BaziInput, type BaziResult } from '../core/bazi';
 import { SHISHEN_DESC, WUXING_COLOR, type WuXing } from '../data/bazi';
+import { formatDateTime, parseDateTime, type CalendarKind, type DateTimeCheck } from '../core/datetime';
+import { DateTimeInput } from './DateTimeInput';
 import { saveRecord, saveProfile } from '../core/storage';
 
 const WUXING_ORDER: WuXing[] = ['木', '火', '土', '金', '水'];
+const DEFAULT_INPUT: BaziInput = {
+  year: 1996, month: 8, day: 15, hour: 9, minute: 30,
+  gender: 'male', calendar: 'solar', leapMonth: false,
+};
 
 interface Props {
   initialInput?: BaziInput;
@@ -11,34 +17,67 @@ interface Props {
 }
 
 export const BaziPanel: React.FC<Props> = ({ initialInput, onSaved }) => {
-  const [form, setForm] = useState<BaziInput>(initialInput || {
-    year: 1996, month: 8, day: 15, hour: 9, minute: 30,
-    gender: 'male', calendar: 'solar',
-  });
+  const init = initialInput || DEFAULT_INPUT;
+  const [calendar, setCalendar] = useState<CalendarKind>(init.calendar || 'solar');
+  const [leapMonth, setLeapMonth] = useState(!!init.leapMonth);
+  const [gender, setGender] = useState<'male' | 'female'>(init.gender);
+  const [dtText, setDtText] = useState(() => formatDateTime(init));
+  const [dtCheck, setDtCheck] = useState<DateTimeCheck>(() =>
+    parseDateTime(formatDateTime(init), { calendar: init.calendar || 'solar', leapMonth: !!init.leapMonth }));
   const [name, setName] = useState('');
-  const [result, setResult] = useState<BaziResult | null>(() => calculateBazi(initialInput || {
-    year: 1996, month: 8, day: 15, hour: 9, minute: 30,
-    gender: 'male', calendar: 'solar',
-  }));
+  const [result, setResult] = useState<BaziResult | null>(() => calculateBazi(init));
 
-  const run = (input: BaziInput = form) => {
+  const buildInput = (): BaziInput | null => {
+    if (!dtCheck.ok) return null;
+    const v = dtCheck.value;
+    return {
+      year: v.year, month: v.month, day: v.day, hour: v.hour, minute: v.minute,
+      calendar, leapMonth: calendar === 'lunar' ? leapMonth : false, gender,
+    };
+  };
+
+  const handleDateTime = (text: string, check: DateTimeCheck) => {
+    setDtText(text);
+    setDtCheck(check);
+  };
+
+  const switchCalendar = (next: CalendarKind) => {
+    setCalendar(next);
+    const nextLeap = next === 'lunar' ? leapMonth : false;
+    if (next !== 'lunar') setLeapMonth(false);
+    setDtCheck(parseDateTime(dtText, { calendar: next, leapMonth: next === 'lunar' ? nextLeap : undefined }));
+  };
+
+  const switchLeap = (next: boolean) => {
+    setLeapMonth(next);
+    setDtCheck(parseDateTime(dtText, { calendar, leapMonth: next }));
+  };
+
+  const pickShichen = (hour: number) => {
+    const datePart = dtText.slice(0, 10);
+    const text = `${datePart} ${String(hour).padStart(2, '0')}:30`;
+    handleDateTime(text, parseDateTime(text, { calendar, leapMonth: calendar === 'lunar' ? leapMonth : undefined }));
+  };
+
+  const run = () => {
+    const input = buildInput();
+    if (!input) return;
     try {
-      const res = calculateBazi(input);
-      setResult(res);
-      return res;
+      setResult(calculateBazi(input));
     } catch (e) {
-      alert('日期无效，请检查出生年月日（农历需注意闰月与日期范围）');
-      return null;
+      alert(e instanceof Error ? e.message : '日期无效，请检查出生日期（农历需注意闰月与日期范围）');
     }
   };
 
   const save = () => {
-    if (!result) return;
-    saveProfile({ name: name.trim() || `${result.pillars[0].gan}${result.pillars[0].zhi}年命主`, input: { ...form, calendar: form.calendar || 'solar' } });
+    const input = buildInput();
+    if (!input || !result) return;
+    const label = `${input.year}-${String(input.month).padStart(2, '0')}-${String(input.day).padStart(2, '0')} ${String(input.hour).padStart(2, '0')}:${String(input.minute ?? 0).padStart(2, '0')}`;
+    saveProfile({ name: name.trim() || `${result.pillars[0].gan}${result.pillars[0].zhi}年命主`, input });
     saveRecord({
       type: 'bazi',
-      title: `八字排盘 · ${form.year}-${form.month}-${form.day} ${result.pillars[2].gan}${result.pillars[2].zhi}日`,
-      payload: { input: form, result },
+      title: `八字排盘 · ${label} · ${result.pillars[2].gan}${result.pillars[2].zhi}日`,
+      payload: { input, result },
     });
     onSaved?.();
     alert('已保存到「命笺档案」');
@@ -55,48 +94,46 @@ export const BaziPanel: React.FC<Props> = ({ initialInput, onSaved }) => {
         <p className="hint">以出生年月日时换算农历与节气，排出年月日时四柱、藏干十神、纳音与大运流年。</p>
 
         <div className="form-grid">
-          <label className="field">
+          <div className="field">
             <span>历法</span>
             <div className="seg">
-              <button type="button" className={form.calendar === 'solar' ? 'active' : ''}
-                onClick={() => setForm({ ...form, calendar: 'solar' })}>公历</button>
-              <button type="button" className={form.calendar === 'lunar' ? 'active' : ''}
-                onClick={() => setForm({ ...form, calendar: 'lunar' })}>农历</button>
+              <button type="button" className={calendar === 'solar' ? 'active' : ''}
+                onClick={() => switchCalendar('solar')}>公历</button>
+              <button type="button" className={calendar === 'lunar' ? 'active' : ''}
+                onClick={() => switchCalendar('lunar')}>农历</button>
             </div>
-          </label>
-          <label className="field">
+          </div>
+          <div className="field">
             <span>性别</span>
             <div className="seg">
-              <button type="button" className={form.gender === 'male' ? 'active' : ''}
-                onClick={() => setForm({ ...form, gender: 'male' })}>乾造（男）</button>
-              <button type="button" className={form.gender === 'female' ? 'active' : ''}
-                onClick={() => setForm({ ...form, gender: 'female' })}>坤造（女）</button>
+              <button type="button" className={gender === 'male' ? 'active' : ''}
+                onClick={() => setGender('male')}>乾造（男）</button>
+              <button type="button" className={gender === 'female' ? 'active' : ''}
+                onClick={() => setGender('female')}>坤造（女）</button>
             </div>
-          </label>
+          </div>
         </div>
 
-        <div className="form-grid three">
-          <label className="field"><span>年</span>
-            <input type="number" min={1900} max={2100} value={form.year}
-              onChange={(e) => setForm({ ...form, year: Number(e.target.value) })} />
-          </label>
-          <label className="field"><span>月</span>
-            <input type="number" min={1} max={12} value={form.month}
-              onChange={(e) => setForm({ ...form, month: Number(e.target.value) })} />
-          </label>
-          <label className="field"><span>日</span>
-            <input type="number" min={1} max={31} value={form.day}
-              onChange={(e) => setForm({ ...form, day: Number(e.target.value) })} />
-          </label>
-        </div>
+        <DateTimeInput
+          label={calendar === 'lunar' ? '出生农历日期时间' : '出生公历日期时间'}
+          value={dtText}
+          onChange={handleDateTime}
+          calendar={calendar}
+          showLeapToggle={calendar === 'lunar'}
+          leapMonth={leapMonth}
+          onLeapMonthChange={switchLeap}
+          hint={calendar === 'lunar'
+            ? '格式 YYYY-MM-DD HH:mm（24 小时制），例：1996-06-29 09:30；闰月请勾选下方选项'
+            : '格式 YYYY-MM-DD HH:mm（24 小时制），例：1996-08-15 09:30'}
+        />
 
         <div className="field">
-          <span>出生时辰</span>
+          <span>快捷选择时辰（将替换时间部分为 HH:30）</span>
           <div className="shichen-grid">
             {SHICHEN_OPTIONS.map((s) => (
               <button key={s.zhi} type="button"
-                className={`shichen-btn ${SHICHEN_OPTIONS.find((x) => x.hour === form.hour)?.zhi === s.zhi ? 'active' : ''}`}
-                onClick={() => setForm({ ...form, hour: s.hour, minute: 30 })}>
+                className={`shichen-btn ${dtCheck.ok && dtCheck.value.hour === s.hour ? 'active' : ''}`}
+                onClick={() => pickShichen(s.hour)}>
                 <b>{s.zhi}时</b><small>{s.range.slice(0, 5)}</small>
               </button>
             ))}
@@ -104,10 +141,10 @@ export const BaziPanel: React.FC<Props> = ({ initialInput, onSaved }) => {
         </div>
 
         <div className="action-row">
-          <button className="btn primary" onClick={() => run()}>起 盘 排 命</button>
+          <button className="btn primary" onClick={run} disabled={!dtCheck.ok}>起 盘 排 命</button>
           <input className="name-input" placeholder="命主称谓（存档可选）" value={name}
             onChange={(e) => setName(e.target.value)} />
-          <button className="btn ghost" onClick={save}>存档</button>
+          <button className="btn ghost" onClick={save} disabled={!dtCheck.ok}>存档</button>
         </div>
       </div>
 
@@ -119,7 +156,7 @@ export const BaziPanel: React.FC<Props> = ({ initialInput, onSaved }) => {
               <span>公历 {result.solarText}</span>
               <span>农历 {result.lunarText}</span>
               <span>生肖 {result.shengXiao}</span>
-              <span>{form.gender === 'male' ? '乾造' : '坤造'}</span>
+              <span>{gender === 'male' ? '乾造' : '坤造'}</span>
             </div>
             <div className="pillars">
               {result.pillars.map((p) => (

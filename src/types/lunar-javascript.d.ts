@@ -28,6 +28,11 @@ declare module 'lunar-javascript' {
     getEightChar(): EightChar;
     getSolar(): Solar;
   }
+  export class LunarYear {
+    static fromYear(year: number): LunarYear;
+    getYear(): number;
+    getLeapMonth(): number;
+  }
   export class Solar {
     static fromYmdHms(y: number, m: number, d: number, h: number, min: number, s: number): Solar;
     static fromDate(date: Date): Solar;
